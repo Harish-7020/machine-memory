@@ -15,10 +15,10 @@ npm start
 
 Open [localhost:3977](http://localhost:3977) in your browser. On Windows, double-click **Start Machine Memory.cmd** to start the server. Keep the server running while using the app.
 
-1. Choose **Try sample data**. The practice log is separate from your real log and resets when you reload.
-2. Switch between two leg extension stations. Look at the saved seat positions and previous weights. Change the gym to see a different inventory.
-3. Tap a previous set to reuse its load and reps. Try **Unilateral**, add a pair and edit L1 and R1 separately. **Copy left to right** fills only blanks. Leave every field on a side blank to skip it. Enter 0 kg for no added load.
-4. Enter RPE 8.5, switch to RIR, then enter 0. Save and expand the session. Both ratings are preserved without conversion. The chart shows the heaviest load per session for the current mode.
+1. Switch the example between the two machines, then choose **Try sample data**. The practice log is separate from your real log and resets when you reload.
+2. Switch between two leg extension stations. Look at the saved seat positions and previous weights. Change the gym to see a different inventory, or use **Find machine** to search across all gyms by brand, station, machine or resistance type. Press Enter for a single match.
+3. Tap a previous set to reuse its load and reps. **Reuse kg & reps** fills blank weights and reps for the whole session, keeping the effort ratings you enter today. Try **Unilateral**, add a pair and edit L1 and R1 separately. **Copy left to right** fills only blanks. Leave every field on a side blank to skip it. Enter 0 kg for no added load.
+4. Enter RPE 8.5, switch to RIR, then enter 0. Save and expand the session. Both ratings are preserved without conversion. Switch between peak weight and total reps in the chart. Select a date to inspect that session. **Edit session** corrects local set values without touching the current draft, session date or Hevy history.
 5. Try a plate-loaded machine. Set a default plate type, then choose another for today’s session. **Exit sample** to return to your own log.
 
 ## Optional Hevy integration

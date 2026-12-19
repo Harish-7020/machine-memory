@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeServer} from './server.mjs';
-import {validate,emptyRows,hasPlates,record,samples,filterWorkouts,describeSet} from './core.mjs';
+import {validate,emptyRows,hasPlates,record,samples,chartValues,findMachines,repeatRows,filterWorkouts,describeSet} from './core.mjs';
 import {Readable} from 'node:stream';
 test('Pair identifiers, absent side and independent scales',()=>{
   const rows=[...emptyRows(true),...emptyRows(true,2)];
@@ -119,3 +119,44 @@ for(const [apiStatus,want] of [[403,401],[429,429],[503,502]]){
     server.close();
   });
 }
+
+test('Repeat fills blank kg and reps and keeps the current session independent',()=>{
+  const source=samples()[0].sessions[0];
+  const rows=emptyRows(true);
+  Object.assign(rows[0],{kg:'27.5',rpe:'9',rir:'0'});
+  const next=repeatRows(rows,source);
+  assert.equal(next.length,4);
+  assert.deepEqual(next[0],{id:'L1',kg:'27.5',reps:11,rpe:'9',rir:'0'});
+  assert.deepEqual(next[3],{id:'R2',kg:30,reps:11,rpe:'',rir:''});
+  assert.equal(rows[0].reps,'');
+  assert.equal(source.rows[0].kg,30);
+});
+test('A missing side stays empty and a real zero load is preserved',()=>{
+  const one={uni:true,rows:[{id:'R2',kg:0,reps:15}]};
+  const next=repeatRows([],one);
+  assert.equal(next.length,4);
+  assert.deepEqual(next.slice(0,2),emptyRows(true));
+  assert.equal(next[2].kg,'');
+  assert.equal(next[3].kg,0);
+  assert.deepEqual(chartValues(one,'load'),[null,0]);
+  assert.deepEqual(chartValues(one,'reps'),[null,15]);
+});
+test('Rep totals and peak values respond to changes in historic rows',()=>{
+  const s=samples()[0].sessions[0];
+  assert.deepEqual(chartValues(s,'reps'),[21,23]);
+  s.rows[0].reps=14;
+  s.rows[0].kg=27.5;
+  assert.deepEqual(chartValues(s,'reps'),[24,23]);
+  assert.deepEqual(chartValues(s,'load'),[30,30]);
+  const both=samples()[1].sessions[0];
+  assert.deepEqual(chartValues(both,'reps'),[21]);
+  assert.equal(repeatRows([],both).length,2);
+});
+test('Finder distinguishes stations, brands and gyms regardless of word order',()=>{
+  const list=samples();
+  assert.equal(findMachines(list,' 03 Riverside leg ')[0].brand,'Nautilus');
+  assert.equal(findMachines(list,'hammer DOWNTOWN')[0].station,'01');
+  assert.equal(findMachines(list,'leg extension').length,2);
+  assert.equal(findMachines(list,'absent').length,0);
+  assert.equal(findMachines(list,'').length,list.length);
+});

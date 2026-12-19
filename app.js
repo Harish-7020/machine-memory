@@ -1,4 +1,4 @@
-import {profiles,brands,plates,hasPlates,emptyRows,validate,record,samples,filterWorkouts,describeSet} from './core.mjs';
+import {profiles,brands,plates,hasPlates,emptyRows,validate,record,samples,repeatRows,chartValues,findMachines,filterWorkouts,describeSet} from './core.mjs';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const options=items=>items.map(v=>'<option>'+esc(v)+'</option>').join('');
@@ -42,16 +42,64 @@ function illustration(plate){
   '<path d="M83 -30V200 M95 -30V200 M165 -30V200 M177 -30V200"/>'+Array.from({length:8},(_,i)=>`<g transform="translate(0 ${i*23+14})"><rect x="52" width="155" height="19" rx="5" fill="#213e33"/><circle cx="129" cy="9" r="4" fill="${i===3?'#cdf877':'none'}"/>${i===3?'<path stroke="#cdf877" stroke-width="6" stroke-linecap="round" d="M129 9l-15 8h-25"/>':''}</g>`).join('')}
 </g></svg>`;
 }
-$('welcome').insertAdjacentHTML('afterbegin',illustration(true));
+let metric='load',example=0;
+function preview(index){
+  example=index;
+  const m=samples()[index];
+  press('station1',index===0);press('station2',index===2);
+  const last=m.sessions[0];
+  $('previewData').innerHTML=`<div class="blueprint">
+    <svg viewBox="0 0 176 190" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="rail"><stop stop-color="#55756a"/><stop offset=".42" stop-color="#bee1cf"/><stop offset="1" stop-color="#35584a"/></linearGradient>
+        <linearGradient id="slab" x2=".2" y2="1"><stop stop-color="#607f74"/><stop offset=".22" stop-color="#354e45"/><stop offset="1" stop-color="#243d34"/></linearGradient>
+      </defs>
+      <g transform="translate(14 5) skewY(-6)">
+      <rect x="25" width="9" height="185" rx="3" fill="url(#rail)"/><rect x="114" width="9" height="185" rx="3" fill="url(#rail)"/>
+      <rect x="69" width="10" height="180" fill="url(#rail)"/>
+      ${Array.from({length:9},(_,i)=>{
+        const active=i===(index===0?5:4);
+        return `<g transform="translate(0 ${27+17*i})">
+          <path fill="#537065" d="M5 1l10-6h130l-10 6z"/>
+          <path fill="#142a22" d="M135 1l10-6v14l-10 6z"/>
+          <rect x="3" width="133" height="15" rx="3" stroke="${active?'#cdf877':'#6d8d7e'}" stroke-width=".6" fill="url(#slab)"/>
+          <text x="15" y="11" font-weight="600" font-size="9" fill="${active?'#cdf877':'#d6e3da'}">${(i+1)*5}</text>
+          <circle cx="70" cy="7.5" r="4" fill="#102019" stroke="#759687"/>
+          </g>`;
+      }).join('')}<g transform="translate(0 ${27+17*(index===0?5:4)})"><path d="M70 7l-21 10" stroke="#ccff7b" stroke-width="4"/><circle cx="48" cy="18" r="8" fill="#95c648"/><circle cx="45" cy="19" r="7" fill="#d8ff89"/></g></g>
+    </svg>
+    <dl>${settings(m).map(s=>`<div><dt>${s.split(' ')[0]}</dt><dd>${s.split(' ')[1]}</dd></div>`).join('')}</dl></div>
+    <div class="sampleSets">${last.rows.slice(0,2).map(r=>`<div><small>${r.id==='L1'?'Left':'Right'} · Last time</small><strong>${r.kg} kg × ${r.reps}</strong></div>`).join('')}</div>`;
+}
+$('station1').onclick=()=>preview(0);
+$('station2').onclick=()=>preview(2);
+preview(0);
+function find(){
+  const hits=findMachines(db.list,$('machineQuery').value);
+  const box=$('matches');box.replaceChildren();
+  if(!hits.length)box.textContent='No matches. Try the gym name or station number.';
+  for(const m of hits){
+    const b=document.createElement('button');b.className='full';
+    b.innerHTML='<b>'+esc(m.name)+'</b><small>'+esc([m.gym,m.brand,m.station,m.profile].filter(Boolean).join(' · '))+'</small>';
+    b.onclick=()=>{$('finder').close();select(m.id)};
+    box.append(b);
+  }
+}
+$('find').onclick=()=>{$('machineQuery').value='';find();$('finder').showModal()};
+$('machineQuery').oninput=find;
+$('machineQuery').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&$('matches').children.length===1){e.preventDefault();$('matches').firstElementChild.click()}};
+
 function render(){
   const m=current(),gyms=[...new Set(db.list.map(x=>x.gym))];
+  $('sidebar').hidden=!m;
+  document.querySelector('main').classList.toggle('empty',!m);
   $('welcome').hidden=!!m;$('live').hidden=!m;$('demo').hidden=!sample();
   $('gymFilter').innerHTML=options(gyms.length?gyms:['No gyms yet']);
   $('gymFilter').disabled=!gyms.length;
   $('examples').hidden=sample()||!m;
   $('machines').innerHTML='';showComparison();
-  $('connect').hidden=sample();$('connect').disabled=sample();$('connect').title=sample()?'Exit the sample workspace to connect.':'';
-  if(!m){$('hero').replaceChildren();$('rows').replaceChildren();$('past').replaceChildren();return;}
+  $('connect').hidden=sample();$('connect').disabled=sample();
+  if(!m){preview(example);$('hero').replaceChildren();$('rows').replaceChildren();$('past').replaceChildren();return;}
   $('gymFilter').value=m.gym;
   db.list.filter(x=>x.gym===m.gym).forEach(x=>{
     const button=document.createElement('button');
@@ -70,7 +118,8 @@ function render(){
 }
 function select(id){db.active=id;persist();render()}
 $('gymFilter').onchange=e=>select(db.list.find(m=>m.gym===e.target.value).id);
-$('try').onclick=$('examples').onclick=()=>{db=demo;render()};
+$('try').onclick=()=>{demo={list:samples(),active:'example'+example,scale:'rpe'};db=demo;render()};
+$('examples').onclick=()=>{db=demo;render()};
 $('leave').onclick=()=>{db=local;render()};
 for(const b of document.querySelectorAll('.close'))b.onclick=()=>b.closest('dialog').close();
 const form=$('editForm'),f=name=>form.elements.namedItem(name);
@@ -98,7 +147,7 @@ function editor(m){
   }
   dependencies();$('editor').showModal();
 }
-for(const id of ['add','first','newMachine'])$(id).onclick=()=>editor();
+for(const id of ['add','first'])$(id).onclick=()=>editor();
 form.onsubmit=e=>{
   e.preventDefault();
   const v=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]));
@@ -106,6 +155,7 @@ form.onsubmit=e=>{
   if(!v.gym||!v.name||!v.brand){$('editorError').textContent='Enter a gym, machine and brand.';return}
   if(!hasPlates(v.profile))v.plate='';
   const equal=(a,b)=>a.toLowerCase()===b.toLowerCase();
+  v.gym=db.list.find(x=>equal(x.gym,v.gym))?.gym||v.gym;
   if(db.list.some(x=>x.id!==editId&&['gym','name','brand','station'].every(k=>equal(x[k],v[k])))){
     $('editorError').textContent='This machine already exists. Use a different station or model.';return;
   }
@@ -119,7 +169,7 @@ $('remove').onclick=()=>{
   if(!confirm('Delete this machine, its drafts and its local session history?'))return;
   previews.delete(editId);current()?.sessions.forEach(s=>linkMap.delete(s.id));
   db.list=db.list.filter(x=>x.id!==editId);
-  db.active=db.list[0]?.id;persist();$('editor').close();render();
+  db.active=db.list[0]?.id;if(sample()&&!db.list.length)db=local;persist();$('editor').close();render();
 };
 const draft=m=>{
   m.drafts??={};
@@ -128,6 +178,12 @@ const draft=m=>{
 function showRows(){
   const m=current(),rows=draft(m),scale=db.scale,uni=m.uni;
   const prev=m.sessions.find(s=>s.uni===uni);
+  $('last').hidden=!prev;
+  $('lastDate').textContent=prev?'Last session · '+fmt(prev.date):'';
+  $('repeat').onclick=()=>{
+    m.drafts[uni]=repeatRows(rows,prev);
+    persist();showRows();message('Filled empty kg and rep fields. Effort stayed unchanged.');
+  };
   press('one',uni);press('both',!uni);press('rpe',scale==='rpe');press('rir',scale==='rir');
   $('hint').textContent=scale==='rpe'?'Effort from 6 to 10, in half steps':'Reps left, including 0';
   $('logError').textContent='';
@@ -156,6 +212,8 @@ function showRows(){
       if(!j){
         const del=document.createElement('button');del.type='button';del.textContent='×';del.setAttribute('aria-label','Remove '+(uni?'pair ':'set ')+(i/stride+1));
         del.onclick=()=>{
+          const filled=rows.slice(i,i+stride).some(row=>['kg','reps','rpe','rir'].some(k=>row[k]!==''&&row[k]!=null));
+          if(filled&&!confirm('Remove the entered values for this '+(uni?'pair':'set')+'?'))return;
           rows.splice(i,stride);
           if(!rows.length)rows.push(...emptyRows(uni));
           rows.forEach((row,n)=>row.id=(uni?n%2?'R':'L':'')+(Math.floor(n/stride)+1));
@@ -170,7 +228,7 @@ function showRows(){
 }
 $('sessionPlate').onchange=e=>{current().today=e.target.value;persist()};
 for(const k of ['rpe','rir'])$(k).onclick=()=>{db.scale=k;persist();showRows()};
-for(const id of ['both','one'])$(id).onclick=()=>{current().uni=id==='one';persist();showRows();historyView()};
+for(const id of ['both','one'])$(id).onclick=()=>{current().uni=id==='one';persist();showRows();historyView();showComparison()};
 $('plus').onclick=()=>{
   const m=current(),rows=draft(m);
   rows.push(...emptyRows(m.uni,rows.length/(m.uni?2:1)+1));persist();showRows();
@@ -192,21 +250,71 @@ $('logger').onsubmit=e=>{
   if(persist())message(sample()?'Sample saved for this visit.':'Session saved on this device.');
   render();
 };
+function correctSession(m,s){
+  const original=s.rows;
+  const inputs=[];
+  $('changeName').textContent=m.name+' · '+new Date(s.date).toLocaleString();
+  $('changeError').textContent='';
+  $('changeRows').replaceChildren();
+  $('changePlateLabel').hidden=!s.plate;
+  $('changePlate').innerHTML=options(plates);$('changePlate').value=s.plate||'';
+  const all=repeatRows([],s);
+  for(const row of all){
+    const data=original.find(x=>x.id===row.id)||row;
+    const div=document.createElement('div');div.className='changeRow';
+    const tag=document.createElement('span');
+    tag.className='side '+(s.uni?row.id[0]:'');tag.textContent=row.id;div.append(tag);
+    const fields={};
+    for(const k of ['kg','reps','rpe','rir']){
+      const el=document.createElement('input');el.type='number';el.value=data[k]??'';
+      el.min=k==='rpe'?6:k==='reps'?1:0;
+      if(k==='rpe')el.max=10;
+      el.step=k==='kg'?'any':k==='rpe'?0.5:1;
+      el.inputMode=['reps','rir'].includes(k)?'numeric':'decimal';
+      el.setAttribute('aria-label','Edit '+row.id+' '+k);el.placeholder='–';
+      fields[k]=el;div.append(el);
+    }
+    inputs.push(()=>({id:row.id,...Object.fromEntries(Object.entries(fields).map(([k,el])=>[k,el.value]))}));
+    $('changeRows').append(div);
+  }
+  $('change').onsubmit=e=>{
+    e.preventDefault();
+    let rows;
+    try{rows=validate(inputs.map(read=>read()))}catch(err){$('changeError').textContent=err.message;return}
+    const oldPlate=s.plate;
+    s.rows=rows;if(s.plate)s.plate=$('changePlate').value;
+    if(!persist()){s.rows=original;s.plate=oldPlate;return}
+    $('correct').close();render();openRecord(m.sessions.indexOf(s));message('Local session updated.');
+  };
+  $('correct').showModal();
+}
+function openRecord(i){
+  const d=$('past').querySelectorAll('details')[i];
+  if(!d)return;
+  d.open=true;d.scrollIntoView({block:'nearest'});d.querySelector('summary').focus({preventScroll:true});
+}
 function historyView(){
   const m=current(),list=m.sessions.filter(s=>s.uni===m.uni),sides=m.uni?['L','R']:[''];
-  const best=r=>r?r.kg+' kg × '+r.reps:'—';
-  const series=list.slice(0,6).reverse().map(s=>({date:fmt(s.date),values:sides.map(side=>record([s],side)?.kg)}));
+  const best=r=>r?esc(r.kg)+' kg × '+esc(r.reps):'—';
+  const series=list.slice(0,6).reverse().map(s=>({session:s,date:fmt(s.date),values:chartValues(s,metric)}));
   const max=Math.max(1,...series.flatMap(x=>x.values).filter(Number.isFinite));
+  const unit=metric==='load'?'kg':'reps';
   $('past').innerHTML=`<div class="line"><h2>Machine history</h2><small>${m.sessions.length} saved</small></div>
     ${list.length?`<div class="stats">${sides.map(side=>'<div><small>'+({L:'Left · ',R:'Right · '}[side]||'')+'Heaviest set</small><strong>'+best(record(list,side))+'</strong></div>').join('')}</div>
-    <div class="small">Peak load in kg ${m.uni?'· Blue left, orange right':'· Bilateral'}</div>
-    <div class="graph">${series.map(d=>'<div class="point"><small>'+d.values.map(v=>v??'–').join(' / ')+'</small><div class="bars">'+d.values.map((v,i)=>'<i class="'+sides[i]+'" style="height:'+(v==null?0:Math.max(2,66*v/max))+'px"></i>').join('')+'</div><small>'+d.date+'</small></div>').join('')}</div>`:'<p>Save a '+(m.uni?'unilateral':'bilateral')+' set to start your comparison.</p>'}
-    ${m.sessions.map((s,i)=>`<details><summary>${fmt(s.date)} · ${s.uni?'Unilateral':'Bilateral'} <span>${s.rows.length} rows</span></summary>
+    <div class="line chartTop"><div class="seg"><button id="load" aria-pressed="${metric==='load'}">Peak kg</button><button id="reps" aria-pressed="${metric==='reps'}">Total reps</button></div>
+    ${m.uni?'<small class="legend"><i></i> Left <i></i> Right</small>':'<small>Bilateral</small>'}</div>
+    <div class="graph">${series.map(d=>`<button class="point" data-i="${m.sessions.indexOf(d.session)}" aria-label="Open ${d.date} · ${d.values.map((v,i)=>(sides[i]||'')+' '+(v??'missing')).join(' / ')} ${unit}">
+      <small>${d.values.map(v=>v??'–').join(' / ')}</small><span class="bars">${d.values.map((v,i)=>'<i class="'+sides[i]+'" style="height:'+(v==null?0:Math.max(2,80*v/max))+'px"></i>').join('')}</span><small>${d.date}</small></button>`).join('')}</div>
+    <small class="caption">Select a date to see the sets. ${m.uni?'A dash means that side was skipped.':''}</small>`:'<p>Save a '+(m.uni?'unilateral':'bilateral')+' set to start your comparison.</p>'}
+    ${m.sessions.map((s,i)=>`<details><summary>${fmt(s.date)} · ${s.uni?'Unilateral':'Bilateral'} <span>${s.rows.length} ${s.rows.length===1?'row':'rows'}</span></summary>
     <small>${esc(new Date(s.date).toLocaleString())} · ${esc([...(s.setup||[]),s.plate,s.note].filter(Boolean).join(' · '))}</small>
-    ${s.rows.map(r=>'<p><b>'+esc(r.id)+'</b> &nbsp; '+best(r)+(r.rpe!=null?' · RPE '+r.rpe:'')+(r.rir!=null?' · RIR '+r.rir:'')+'</p>').join('')}
+    ${s.rows.map(r=>'<p><b>'+esc(r.id)+'</b> &nbsp; '+best(r)+(r.rpe!=null?' · RPE '+esc(r.rpe):'')+(r.rir!=null?' · RIR '+esc(r.rir):'')+'</p>').join('')}
     ${linkMap.has(s.id)?'<p>Linked this visit · '+esc(linkMap.get(s.id).label)+'</p><small>'+esc(linkMap.get(s.id).sets.join(' / '))+'</small>':''}
-    <div class="line">${sample()?'':'<button class="outline link" data-i="'+i+'">'+(linkMap.has(s.id)?'Unlink Hevy':'Link Hevy exercise')+'</button>'}
+    <div class="line actions"><button class="outline amend" data-i="${i}">Edit session</button>${sample()?'':'<button class="outline link" data-i="'+i+'">'+(linkMap.has(s.id)?'Unlink Hevy':'Link Hevy exercise')+'</button>'}
     <button class="text danger delete" data-i="${i}">Delete session</button></div></details>`).join('')}`;
+  for(const id of ['load','reps'])if($(id))$(id).onclick=()=>{metric=id;historyView();$(id).focus({preventScroll:true})};
+  for(const b of $('past').querySelectorAll('.point'))b.onclick=()=>openRecord(+b.dataset.i);
+  for(const b of $('past').querySelectorAll('.amend'))b.onclick=()=>correctSession(m,m.sessions[+b.dataset.i]);
   for(const b of $('past').querySelectorAll('.delete'))b.onclick=()=>{
     if(!confirm('Remove this session from the local log?'))return;
     const removed=m.sessions.splice(+b.dataset.i,1)[0];linkMap.delete(removed.id);persist();render();
@@ -235,13 +343,13 @@ async function api(path,data){
   return json;
 }
 function dropLinks(){
-  linkMap.clear();previews.clear();showComparison();$('connect').textContent='Connect Hevy';
+  linkMap.clear();previews.clear();showComparison();$('connect').textContent='Connect Hevy';$('connect').title='';
   if(current())historyView();
 }
 const box=$('account');
 async function status(){
   const s=await api('status');
-  if(s.connected)$('connect').textContent='Hevy · '+(s.name||'Connected');
+  if(s.connected){$('connect').textContent='Hevy connected';$('connect').title=s.name||'View Hevy history'}
   else dropLinks();
   return s;
 }

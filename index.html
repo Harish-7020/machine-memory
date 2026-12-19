@@ -9,29 +9,41 @@
 </head>
 <body>
 <header><div class="bar"><img src="/mark.svg" width="36" height="36" alt=""><strong>Machine Memory</strong>
+<div id="demo" hidden><span>Sample mode</span><button id="leave">Exit sample</button></div>
 <button id="connect">Connect Hevy</button></div></header>
 <main>
-<aside>
-<div class="line"><h2>My equipment</h2><button class="icon" id="add" aria-label="Add machine" title="Add machine">＋</button></div>
+<aside id="sidebar" hidden>
+<div class="line"><h2>My equipment</h2><button id="find" class="icon" aria-label="Find machine" title="Find machine across gyms"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button><button class="icon" id="add" aria-label="Add machine" title="Add machine">＋</button></div>
 <label class="small" for="gymFilter">Gym</label><select id="gymFilter"></select>
 <nav id="machines" aria-label="Machines"></nav>
-<button class="outline full" id="newMachine">＋ Add machine</button>
+
 <button class="text full" id="examples">Explore sample machines</button>
 </aside>
 <div class="workspace">
 <section id="welcome" hidden>
-<div class="eyebrow">Machine Memory</div><h1>Remember every gym.</h1>
-<p>Save the brand, setup and last sets for each station. See each side’s progress on the exact machine you used.</p>
-<button class="primary" id="first">＋ Add your first machine</button>
-<button id="try">Try sample data</button>
+<div class="pitch">
+<div class="eyebrow">Your equipment log</div>
+<h1>Remember<br>every gym<span>.</span></h1>
+<p>Keep the seat position, weight and reps for each machine. Pick up where you left off, even when you switch gyms.</p>
+<button class="primary" id="first">＋ Add machine</button>
+<button id="try">Try sample data <span aria-hidden="true">→</span></button>
+</div>
+<div class="preview">
+<div class="line"><b>Leg extension</b><span class="eyebrow">Example</span></div>
+<div class="seg" id="stations" role="group" aria-label="Preview another station">
+<button id="station1" aria-pressed="true">Hoist · 01</button><button id="station2" aria-pressed="false">Nautilus · 03</button>
+</div>
+<div id="previewData" aria-live="polite"></div>
+</div>
 </section>
 <div id="live" hidden>
-<div id="demo" hidden>Sample workspace · Kept separate from your log <button id="leave">Exit sample</button></div>
+
 <section id="hero"></section>
 <section id="compare" hidden></section>
 <section class="panel" id="log">
 <div class="line"><h2>Log sets</h2><div class="seg" id="mode"><button id="both">Bilateral</button><button id="one">Unilateral</button></div></div>
 <div class="line options"><span class="small" id="hint"></span><div class="seg"><button id="rpe">RPE</button><button id="rir">RIR</button></div></div>
+<div class="line last" id="last" hidden><span class="small" id="lastDate"></span><button type="button" id="repeat">Reuse kg &amp; reps</button></div>
 <form id="logger">
 <div class="row headings"><span>Set</span><span>Previous</span><span>kg</span><span>Reps</span><span id="effort"></span><span></span></div>
 <div id="rows"></div>
@@ -44,6 +56,19 @@
 </div>
 </div>
 </main>
+<dialog id="finder" aria-labelledby="findTitle"><div class="line"><h2 id="findTitle">Find a machine</h2><button class="close" aria-label="Close">×</button></div>
+<label>Search all gyms<input type="search" id="machineQuery" placeholder="Machine, station, gym or brand" autocomplete="off" autofocus></label>
+<div id="matches"></div></dialog>
+<dialog id="correct" aria-labelledby="correctTitle"><form id="change">
+<div class="line"><h2 id="correctTitle">Edit session</h2><button class="close" type="button" aria-label="Cancel changes">×</button></div>
+<p id="changeName"></p>
+<div class="changeRow headings"><span>Set</span><span>kg</span><span>Reps</span><span>RPE</span><span>RIR</span></div>
+<div id="changeRows"></div>
+<label id="changePlateLabel" hidden>Plate type<select id="changePlate"></select></label>
+<p class="small">Changes apply only to this local session. Clear all four values to omit a side or set.</p>
+<p id="changeError" role="alert"></p>
+<button class="primary full">Save changes</button>
+</form></dialog>
 <footer>Saved in this browser · Independent companion for Hevy <button id="privacy" class="text">Data &amp; privacy</button></footer>
 <dialog id="editor"><form id="editForm">
 <div class="line"><h2 id="editTitle">New machine</h2><button type="button" class="close" aria-label="Close">×</button></div>

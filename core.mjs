@@ -55,3 +55,35 @@ export function describeSet(set){
   if(!fields.length)return '';
   return (typeof kind==='string'?kind+' · ':'')+fields.join(' · ');
 }
+
+// Reuse only weight and reps. Effort is specific to today's set.
+export function repeatRows(rows, previous){
+  const step=previous.uni?2:1;
+  const result=rows.map(r=>({...r}));
+  const byId=new Map(previous.rows.map(r=>[r.id,r]));
+  const count=Math.max(...previous.rows.map(r=>Number(r.id.replace(/^[LR]/,''))),0);
+  for(let n=result.length/step+1;n<=count;n++)result.push(...emptyRows(previous.uni,n));
+  for(const row of result){
+    const last=byId.get(row.id);
+    if(!last)continue;
+    for(const key of ['kg','reps'])if(row[key]===''||row[key]==null)row[key]=last[key];
+  }
+  return result;
+}
+
+export function findMachines(list,query){
+  const words=query.toLowerCase().trim().split(/\s+/);
+  return list.filter(m=>{
+    const label=[m.gym,m.name,m.station,m.brand,m.profile].join(' ').toLowerCase();
+    return words.every(word=>label.includes(word));
+  });
+}
+
+export function chartValues(session,metric){
+  return (session.uni?['L','R']:['']).map(side=>{
+    const rows=session.rows.filter(row=>!side||row.id.startsWith(side));
+    if(!rows.length)return null;
+    if(metric==='reps')return rows.reduce((sum,r)=>sum+r.reps,0);
+    return Math.max(...rows.map(r=>r.kg));
+  });
+}
