@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#192421">
+<title>Machine Memory · Remember every gym</title>
+<link rel="icon" href="/mark.svg"><link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>
+</head>
+<body>
+<header><div class="bar"><img src="/mark.svg" width="36" height="36" alt=""><strong>Machine Memory</strong>
+<button id="connect">Connect Hevy</button></div></header>
+<main>
+<aside>
+<div class="line"><h2>My equipment</h2><button class="icon" id="add" aria-label="Add machine" title="Add machine">＋</button></div>
+<label class="small" for="gymFilter">Gym</label><select id="gymFilter"></select>
+<nav id="machines" aria-label="Machines"></nav>
+<button class="outline full" id="newMachine">＋ Add machine</button>
+<button class="text full" id="examples">Explore sample machines</button>
+</aside>
+<div class="workspace">
+<section id="welcome" hidden>
+<div class="eyebrow">Machine Memory</div><h1>Remember every gym.</h1>
+<p>Save the brand, setup and last sets for each station. See each side’s progress on the exact machine you used.</p>
+<button class="primary" id="first">＋ Add your first machine</button>
+<button id="try">Try sample data</button>
+</section>
+<div id="live" hidden>
+<div id="demo" hidden>Sample workspace · Kept separate from your log <button id="leave">Exit sample</button></div>
+<section id="hero"></section>
+<section id="compare" hidden></section>
+<section class="panel" id="log">
+<div class="line"><h2>Log sets</h2><div class="seg" id="mode"><button id="both">Bilateral</button><button id="one">Unilateral</button></div></div>
+<div class="line options"><span class="small" id="hint"></span><div class="seg"><button id="rpe">RPE</button><button id="rir">RIR</button></div></div>
+<form id="logger">
+<div class="row headings"><span>Set</span><span>Previous</span><span>kg</span><span>Reps</span><span id="effort"></span><span></span></div>
+<div id="rows"></div>
+<div class="line lower"><button type="button" class="outline" id="plus"></button><button type="button" class="text" id="copy">Copy left to right</button></div>
+<label id="today" hidden>Plates used today<select id="sessionPlate"></select></label>
+<span role="alert" id="logError"></span>
+<button class="primary full" id="save">Save session</button></form>
+</section>
+<section class="panel" id="past"></section>
+</div>
+</div>
+</main>
+<footer>Saved in this browser · Independent companion for Hevy <button id="privacy" class="text">Data &amp; privacy</button></footer>
+<dialog id="editor"><form id="editForm">
+<div class="line"><h2 id="editTitle">New machine</h2><button type="button" class="close" aria-label="Close">×</button></div>
+<div class="fields">
+<label>Gym<input name="gym" required maxlength="55" placeholder="Gym name" list="gyms"></label><datalist id="gyms"></datalist>
+<label>Machine / exercise<input name="name" maxlength="65" required placeholder="Leg extension"></label>
+<label>Station or model<input name="station" maxlength="45" placeholder="e.g. 02"></label>
+<label>Brand<select name="brand"></select></label>
+<label hidden id="custom">Other brand<input name="custom" maxlength="50"></label>
+<label>Resistance profile<select name="profile"></select></label>
+<label id="plateField" hidden>Plate type<select name="plate"></select></label>
+<label>Default set mode<select name="mode"><option>Bilateral</option><option>Unilateral</option></select></label>
+</div>
+<h3>Machine setup</h3>
+<div class="fields setup"><label>Seat<input name="seat" maxlength="20" placeholder="4"></label><label>Backrest<input name="back" maxlength="20" placeholder="2"></label><label>Pad / roller<input name="pad" maxlength="20" placeholder="3"></label></div>
+<label>Setup notes<input name="note" maxlength="180" placeholder="Handle, grip or range of motion"></label>
+<p role="alert" id="editorError"></p>
+<button class="primary full">Save machine</button>
+<button class="text full danger" type="button" id="remove">Delete machine</button>
+</form></dialog>
+<dialog id="hevy"><div class="line"><h2>Hevy connection</h2><button class="close" aria-label="Close">×</button></div><div id="account"></div></dialog>
+<dialog id="data"><div class="line"><h2>Your data</h2><button class="close" aria-label="Close">×</button></div>
+<p>This single-user build keeps your manually entered machines, drafts and sessions in this browser on this device. Anyone using this browser profile can view them. Clearing site data removes them.</p>
+<p>Workout previews and comparisons from Hevy disappear on reload. They are excluded from your local data export. Disconnect to clear them. Revoke access in Hevy under Apps and AI plugins. This app never writes to Hevy.</p>
+<button id="export" class="primary full">Export local log as JSON</button>
+<button id="clear" class="text danger full">Clear my local log</button></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
