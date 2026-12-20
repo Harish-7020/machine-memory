@@ -45,6 +45,20 @@
 <div class="line options"><span class="small" id="hint"></span><div class="seg"><button id="rpe">RPE</button><button id="rir">RIR</button></div></div>
 <div class="line last" id="last" hidden><span class="small" id="lastDate"></span><button type="button" id="repeat">Reuse kg &amp; reps</button></div>
 <p id="lastMemo" hidden></p>
+<div id="goals">
+  <div class="line goalHeading"><strong id="goalName">Next target</strong><button type="button" class="text" id="editGoal">Set a rep goal</button></div>
+  <p id="goalEmpty" hidden></p>
+  <details id="plan" hidden>
+    <summary><span id="highlights"></span><span class="expandPlan">All sets</span></summary>
+    <p id="why"></p>
+    <table><caption id="targetSource"></caption>
+      <thead><tr><th scope="col">Set</th><th scope="col">Previous</th><th scope="col">Target</th></tr></thead>
+      <tbody id="planRows"></tbody>
+    </table>
+    <button type="button" class="outline full" id="fillWeights">Fill target kg</button>
+    <small>Fills blank weights only. Log the reps you complete.</small>
+  </details>
+</div>
 <form id="logger">
 <div class="row headings"><span>Set</span><span>Previous</span><span>kg</span><span>Reps</span><span id="effort"></span><span></span></div>
 <div id="rows"></div>
@@ -63,6 +77,25 @@
 </div>
 </div>
 </main>
+<dialog id="goalDialog" aria-labelledby="goalTitle">
+<form id="goalForm">
+  <div class="line"><h2 id="goalTitle">Rep goal</h2><button type="button" class="close" aria-label="Close">×</button></div>
+  <p class="small" id="goalFor"></p>
+  <div class="fields">
+    <label>Starting reps<input id="minReps" type="number" inputmode="numeric" min="1" step="1" required></label>
+    <label>Top reps<input id="maxReps" type="number" inputmode="numeric" min="1" step="1" required></label>
+  </div>
+  <label id="incrementField">Weight increment in kg (optional)
+    <input id="increment" type="number" inputmode="decimal" min="0" step="0.001" placeholder="Reps only" aria-describedby="stepHelp">
+  </label>
+  <p id="stepHelp" class="small"></p>
+  <p class="small">Each target adds one rep to the lowest-rep set below your limit on each logged side. RPE 10 or 0 RIR on any set keeps the whole session unchanged.</p>
+  <p class="small">Targets use local sets for this machine, mode, resistance profile and plate type. They never change your Hevy log.</p>
+  <p id="goalError" role="alert"></p>
+  <button type="submit" class="primary full">Save goal</button>
+  <button type="button" id="disableGoal" class="text full" hidden>Turn off targets</button>
+</form>
+</dialog>
 <dialog id="finder" aria-labelledby="findTitle"><div class="line"><h2 id="findTitle">Find a machine</h2><button class="close" aria-label="Close">×</button></div>
 <label>Search all gyms<input type="search" id="machineQuery" placeholder="Machine, station, gym or brand" autocomplete="off" autofocus></label>
 <div id="matches"></div></dialog>

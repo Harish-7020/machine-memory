@@ -234,3 +234,43 @@ textarea{font:inherit;font-size:16px;font-weight:400;color:var(--ink);width:100%
   #copy span{grid-column:1/-1;font-size:12px}
   #copy button{min-height:38px;padding:6px 9px}
 }
+
+/* Next-session targets */
+#goals{background:#eef4e9;border:1px solid #d8e6d2;border-radius:13px;padding:7px 14px 12px;margin:4px 0 16px}
+#goals.inactive{padding:0;margin:0 0 10px;background:transparent;border:0}
+#goals.inactive #goalName{display:none}
+.goalHeading{gap:6px;flex-wrap:wrap}
+#goalName{font-size:14px;color:var(--green)}
+#editGoal{min-height:34px;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+#plan{border:0;padding:0}
+#plan summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:38px}
+#plan summary::-webkit-details-marker{display:none}
+#highlights{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:16px}
+#highlights b{display:inline-flex;gap:6px;align-items:center}
+#highlights i{font-style:normal;font-size:13px;padding:4px 7px;border-radius:6px}
+.expandPlan{flex:none;font-size:13px;color:var(--green);display:flex;align-items:center;gap:7px}
+.expandPlan::after{content:"";height:6px;width:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 2px 0 0}
+#plan[open] .expandPlan::after{transform:rotate(225deg);margin-top:4px}
+#goalEmpty,#why,#plan caption{font-size:14px;color:#3d5849;margin:5px 0 6px;text-align:left;line-height:1.45}
+#plan table{font-size:14px;width:100%;table-layout:fixed;border-collapse:collapse;background:#ffffffa6;border-radius:9px}
+#plan th,#plan td{padding:7px 9px;text-align:left}
+#plan th:first-child{width:18%}
+#plan tbody tr{border-top:1px solid #dfe9de}
+#plan thead{font-size:12px;color:var(--muted)}
+#plan .changed{font-weight:700;color:var(--green)}
+#fillWeights{margin-top:10px;color:var(--green)}
+#plan small{font-size:13px;text-align:center}
+#goalDialog{max-width:460px;overflow-wrap:anywhere}
+#goalFor{margin-bottom:0;color:var(--green);font-weight:600}
+#disableGoal{margin-top:6px}
+#past .score{color:var(--green);font-weight:600;white-space:pre-line;line-height:1.6}
+@media(max-width:560px){
+  #goals{padding:5px 10px 8px}
+  #plan th,#plan td{padding:6px 4px}
+  #highlights{font-size:14px;gap:4px 8px}
+  #highlights i{font-size:12px;padding:3px 5px}
+  #goalName,#editGoal,#why,#goalEmpty,#plan caption,#plan table{font-size:13px}
+  #plan summary{align-items:flex-start;min-height:30px}
+  .expandPlan{line-height:24px}
+  #plan small{font-size:12px}
+}

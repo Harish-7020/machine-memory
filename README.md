@@ -22,10 +22,25 @@ Open [localhost:3977](http://localhost:3977) in your browser. On Windows, double
 5. Enter RPE 8.5, switch to RIR, then enter 0. Add a **Session note** and save. Expand the entry to check both ratings. The note appears the next time you log that machine in the same mode.
 6. Under **Machine history**, compare the latest session and open a chart date. **Edit session** lets you correct local values and notes. **Exit sample** returns to your own log.
 
+## Set a next-session target
+
+In **Log sets**, choose **Set a rep goal** for one machine and mode. Pick a starting and top rep count. The initial 8–12 range is editable. Leave the kg increment blank for reps only. **Edit goal** lets you change the range or turn targets off. Copied setups start without goals.
+
+Open **All sets** to compare the plan with the latest local session on that machine with the same mode, resistance profile and plate type. If there is no match, log a session to establish the starting point. **Fill target kg** only fills empty weight fields. You still enter the reps you complete and any effort ratings.
+
+- The plan adds one rep to the set with the fewest reps below your upper limit, once per logged side. A tie goes to the earlier set. Skipped sides stay blank.
+- A set logged at RPE 10 or 0 RIR keeps the whole plan at the recorded weights and reps. Ratings stay independent.
+- A weight increase requires a configured increment, one load across all sets, complete left/right pairs and every set at or above your top rep count. The plan then returns to the starting reps. Load steps are available for pin-loaded machines, plate-loaded machines and cables, cable stacks, barbells and dumbbells.
+- Each saved session keeps its target. A set counts when the row ID and weight match and the completed reps meet or exceed the target. History lists missed targets. Editing completed values updates the result. Changing the session’s plate type hides an incompatible comparison.
+
+Try the sample **Hoist leg extension** for separate left and right rep targets. The sample **Impulse chest press** has an 8–10 rep goal and a 2.5 kg step. Both previous sets reached 10 or more reps at 45 kg, so its target is 47.5 kg × 8. Choose **Bumper** under **Plates used today** to see how the app handles a plate type without matching history.
+
+Targets are optional, rule-based suggestions. Hevy previews and links never supply the inputs.
+
 ## How the log works
 
 - **Machine defaults** are saved under **Edit setup**. The bilateral and unilateral buttons switch between separate drafts, including their plate selections and reminders. Selecting a machine with no current draft restores its default mode. For plate-loaded equipment, **Plates used today** changes just the current session.
-- **Reuse kg & reps** fills empty weights and reps from the last session in the same mode. Tapping a row’s previous values replaces that row’s weight and reps. Neither action changes effort ratings. RPE and RIR are independent and never converted or copied between sides.
+- **Reuse kg & reps** fills empty weights and reps from the last local session with the same mode, resistance profile and plate type. Tapping a row’s previous values replaces that row’s weight and reps. Neither action changes effort ratings. RPE and RIR are independent and never converted or copied between sides.
 - **Same load** compares reps only for pairs with the same set number and weight, such as L1 and R1 at 25 kg. It shows how many pairs were skipped because a side was missing or the weights differed. The **Total reps** chart includes all logged rows for each side. A dash means the side was skipped.
 - The chart shows up to six recent sessions for the selected mode. The list below it includes both modes and preserves the setup recorded when each session was saved.
 
@@ -49,6 +64,7 @@ The browser gets workout details through a local Node server. OAuth credentials 
 
 - `server.mjs` handles the local server, OAuth state, token refresh and the read-only workout endpoint.
 - `app.js` handles the interface, local logging and temporary comparisons.
+- `targets.mjs` calculates matching history, next targets and results. `target-view.mjs` displays them and manages goal settings.
 - `core.mjs` contains validation, sample workouts, equipment choices, draft handling, set comparisons and search logic.
 - `tests.mjs` uses Node's test runner and simulated API responses. It needs no account or network access.
 

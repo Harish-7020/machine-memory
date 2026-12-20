@@ -1,3 +1,5 @@
+import {matchingSession,nextTarget} from './targets.mjs';
+import {resultText,showTarget} from './target-view.mjs';
 import {copyAcross,pinnedFirst,prepareMachine,switchMode,activateMachine,makeSession,matchedReps,profiles,brands,plates,hasPlates,emptyRows,validate,record,samples,repeatRows,chartValues,findMachines,filterWorkouts,describeSet} from './core.mjs';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,7 +19,7 @@ function showComparison(){
   panel.hidden=sample()||!m;
   panel.replaceChildren();
   if(panel.hidden)return;
-  const last=m.sessions.find(s=>s.uni===m.uni);
+  const last=matchingSession(m);
   panel.innerHTML=view?`<div class="line"><b>Hevy · This visit only</b><button class="text" id="dismiss">Remove</button></div>
     <small>${esc(view.label)}</small><p>${esc(view.sets.join(' / '))}</p>
     ${last?'<small>Last local session · '+esc(fmt(last.date))+'</small><p>'+last.rows.map(r=>esc(r.id)+' · '+esc(r.kg)+' kg × '+esc(r.reps)).join(' / ')+'</p>':''}
@@ -175,7 +177,8 @@ form.onsubmit=e=>{
   v.defaultUni=v.mode==='Unilateral';delete v.mode;delete v.custom;
   const m=db.list.find(x=>x.id===editId)||{id:uuid(),sessions:[]};
   if(!editId)db.list.push(m);
-  if(m.plate!==v.plate)m.draftPlates={};
+  if(m.profile&&m.profile!==v.profile)for(const s of m.sessions)s.profile??=m.profile;
+  if(m.plate!==v.plate||m.profile!==v.profile)m.draftPlates={};
   if(!editId||v.defaultUni!==m.defaultUni)m.uni=v.defaultUni;
   Object.assign(m,v);db.active=m.id;persist();render();$('editor').close();
 };
@@ -191,13 +194,14 @@ const draft=m=>{
 };
 function showRows(){
   const m=current(),rows=draft(m),scale=db.scale,uni=m.uni;
-  const prev=m.sessions.find(s=>s.uni===uni);
+  const prev=matchingSession(m);
+  showTarget(m,persist,showRows,message);
   $('lastMemo').hidden=!prev?.memo;
   $('lastMemo').textContent=prev?.memo?'Last time · '+prev.memo:'';
   $('memo').value=m.draftNotes[uni]||'';
   $('memoBox').open=!!$('memo').value;
   $('last').hidden=!prev;
-  $('lastDate').textContent=prev?'Last session · '+fmt(prev.date):'';
+  $('lastDate').textContent=prev?'Last match · '+fmt(prev.date):'';
   $('repeat').onclick=()=>{
     m.drafts[uni]=repeatRows(rows,prev);
     persist();showRows();message('Filled blank kg and reps.');
@@ -248,7 +252,7 @@ $('sessionPlate').onchange=e=>{
   const m=current();
   if(e.target.value===m.plate)delete m.draftPlates[m.uni];
   else m.draftPlates[m.uni]=e.target.value;
-  persist();
+  persist();showRows();showComparison();
 };
 $('memo').oninput=e=>{const m=current();m.draftNotes[m.uni]=e.target.value;persist()};
 for(const k of ['rpe','rir'])$(k).onclick=()=>{db.scale=k;persist();showRows()};
@@ -269,13 +273,16 @@ $('logger').onsubmit=e=>{
   try{session=makeSession(m,draft(m),uuid(),new Date().toISOString())}
   catch(err){$('logError').textContent=err.message;return}
   session.setup=settings(m);
+  session.profile=m.profile;
+  const plan=nextTarget(m);
+  if(plan)session.target={plate:plan.plate,rows:plan.rows};
   const uni=m.uni,backup=[m.drafts[uni],m.draftNotes[uni],m.draftPlates[uni]];
   m.sessions.unshift(session);
   delete m.drafts[uni];delete m.draftNotes[uni];delete m.draftPlates[uni];
   if(!persist()){
     m.sessions.shift();[m.drafts[uni],m.draftNotes[uni],m.draftPlates[uni]]=backup;return;
   }
-  message(sample()?'Sample saved for this visit.':'Session saved on this device.');
+  message(resultText(session)||(sample()?'Sample saved for this visit.':'Session saved on this device.'));
   render();
 };
 function correctSession(m,s){
@@ -344,8 +351,9 @@ function historyView(){
       <small>${d.values.map(v=>v??'–').join(' / ')}</small><span class="bars">${d.values.map((v,i)=>'<i class="'+sides[i]+'" style="height:'+(v==null?0:Math.max(2,80*v/max))+'px"></i>').join('')}</span><small>${d.date}</small></button>`).join('')}</div>
     <small class="caption">Select a date to see the sets. ${m.uni?'A dash means that side was skipped.':''}</small>`:'<p>Save a '+(m.uni?'unilateral':'bilateral')+' set to start your comparison.</p>'}
     ${m.sessions.map((s,i)=>`<details><summary>${fmt(s.date)} · ${s.uni?'Unilateral':'Bilateral'} <span>${s.rows.length} ${s.rows.length===1?'row':'rows'}</span></summary>
-    <small>${esc(new Date(s.date).toLocaleString())} · ${esc([...(s.setup||[]),s.plate,s.note].filter(Boolean).join(' · '))}</small>
+    <small>${esc(new Date(s.date).toLocaleString())} · ${esc([...(s.setup||[]),s.profile,s.plate,s.note].filter(Boolean).join(' · '))}</small>
     ${s.memo?'<p class="memo">'+esc(s.memo)+'</p>':''}
+    ${s.target?'<p class="score">'+esc(resultText(s,true))+'</p>':''}
     ${comparison(s)}
     ${s.rows.map(r=>'<p><b>'+esc(r.id)+'</b> &nbsp; '+best(r)+(r.rpe!=null?' · RPE '+esc(r.rpe):'')+(r.rir!=null?' · RIR '+esc(r.rir):'')+'</p>').join('')}
     ${linkMap.has(s.id)?'<p>Linked this visit · '+esc(linkMap.get(s.id).label)+'</p><small>'+esc(linkMap.get(s.id).sets.join(' / '))+'</small>':''}

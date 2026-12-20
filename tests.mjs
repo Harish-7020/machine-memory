@@ -1,3 +1,4 @@
+import {canAddLoad,goalKey,matchingSession,nextTarget,readGoal,targetScore,targetWeights} from './targets.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeServer} from './server.mjs';
@@ -239,4 +240,129 @@ test('Copy only targets a matching pair, even with a missing side or reversed ro
   assert.equal(copyAcross(rows,'R'),1);
   assert.deepEqual(rows[1],{id:'L1',kg:'',reps:''});
   assert.deepEqual(rows[2],{id:'L2',kg:15,reps:7});
+});
+
+test('Rep goals accept fractional kg steps, fixed rep counts and reps only',()=>{
+  assert.deepEqual(readGoal('8','12',''),{min:8,max:12,step:0});
+  assert.deepEqual(readGoal('10','10','1.125'),{min:10,max:10,step:1.125});
+  for(const bad of [[0,9],[9,8],[3.5,8],[5,8,-1],[5,8,0.0001],[5,8,Infinity],['',10],['a','b']])
+    assert.throws(()=>readGoal(...bad));
+});
+test('Goals are opt-in per machine, mode and profile, and require matching history',()=>{
+  const [m,,sameName]=samples();
+  assert.equal(nextTarget(sameName),null);
+  sameName.goals=structuredClone(m.goals);
+  assert.equal(nextTarget(sameName).rows[0].kg,25);
+  assert.equal(nextTarget(m).rows[0].kg,30);
+  switchMode(m,false);
+  assert.equal(nextTarget(m),null);
+  m.goals[goalKey(m)]=readGoal(8,9,1);
+  assert.equal(nextTarget(m),null);
+  switchMode(m,true);
+  assert.equal(nextTarget(m).kind,'reps');
+  m.sessions.forEach(s=>s.profile=m.profile);
+  m.profile='Cable stack';
+  assert.equal(matchingSession(m),undefined);
+  assert.equal(nextTarget(m),null);
+});
+test('Target and reuse choose the newest matching plates and mode',()=>{
+  const m=prepareMachine(samples()[1]);
+  m.sessions[0].plate='Bumper';
+  m.sessions[1].uni=true;
+  assert.equal(matchingSession(m),m.sessions[2]);
+  assert.equal(nextTarget(m).rows[0].kg,45);
+  m.draftPlates.false='Bumper';
+  assert.equal(matchingSession(m),m.sessions[0]);
+  assert.equal(nextTarget(m).rows[0].kg,47.5);
+  m.draftPlates.false='Calibrated steel';
+  assert.equal(nextTarget(m),null);
+  assert.equal(matchingSession(m),undefined);
+});
+test('Rep progression changes one lowest row per side without inventing a missing side',()=>{
+  const m=samples()[0],src=m.sessions[0],before=structuredClone(src);
+  const plan=nextTarget(m);
+  assert.deepEqual(plan.rows.map(r=>[r.id,r.reps]),[['L1',11],['R1',12],['L2',11],['R2',12]]);
+  assert.deepEqual(src,before);
+  assert.equal('rpe' in plan.rows[0],false);
+  src.rows=src.rows.filter(r=>r.id.startsWith('R'));
+  assert.deepEqual(nextTarget(m).rows.map(r=>r.id),['R1','R2']);
+  assert.deepEqual(nextTarget(m).rows.map(r=>r.reps),[12,12]);
+});
+test('Bilateral progression uses exactly one extra rep and preserves all other sets',()=>{
+  const m=samples()[1];
+  m.goals[goalKey(m)]=readGoal(8,12,2.5);
+  for(const row of m.sessions[0].rows)row.reps=7;
+  assert.deepEqual(nextTarget(m).rows,[{id:'1',kg:45,reps:8},{id:'2',kg:45,reps:7}]);
+});
+test('Either maximum effort signal prevents rep and weight increases, including RIR zero',()=>{
+  for(const m of samples().slice(0,2)){
+    const last=m.sessions[0],r=last.rows[0];
+    r.rir=0;r.rpe=7;
+    assert.equal(nextTarget(m).kind,'repeat');
+    r.rir=3;r.rpe=10;
+    assert.equal(nextTarget(m).kind,'repeat');
+    assert.deepEqual(nextTarget(m).rows,last.rows.map(({id,kg,reps})=>({id,kg,reps})));
+    r.rir=null;r.rpe=null;
+    assert.notEqual(nextTarget(m).kind,'repeat');
+  }
+});
+test('A load step needs equal loads, complete pairs and a configured increment',()=>{
+  const m=samples()[0],src=m.sessions[0];
+  for(const row of src.rows)row.reps=12;
+  assert.equal(nextTarget(m).kind,'load');
+  assert.ok(nextTarget(m).rows.every(r=>r.kg===35&&r.reps===8));
+  src.rows[0].kg=25;
+  assert.equal(nextTarget(m).kind,'repeat');
+  src.rows[0].kg=30;
+  const side=src.rows.pop();
+  assert.equal(nextTarget(m).kind,'repeat');
+  src.rows.push(side);
+  m.goals[goalKey(m)].step=0;
+  assert.equal(nextTarget(m).kind,'repeat');
+});
+test('Reps-only profiles do not turn a higher assistance value into a weight target',()=>{
+  for(const profile of ['Assisted bodyweight','Bodyweight','Band / elastic','Other']){
+    assert.equal(canAddLoad(profile),false);
+    const m=samples()[1];m.profile=profile;
+    m.goals[goalKey(m)]=readGoal(8,10,2.5);
+    assert.equal(nextTarget(m).kind,'repeat');
+  }
+});
+test('Fill target kg preserves entered fields, zero load and skipped sides',()=>{
+  const draft=emptyRows(true);
+  Object.assign(draft[0],{kg:'0',reps:'11',rpe:'9.5',rir:0});
+  const plan={uni:true,rows:[{id:'L1',kg:20,reps:12},{id:'R2',kg:0,reps:12}]};
+  const updated=targetWeights(draft,plan);
+  assert.equal(updated.filled,1);
+  assert.equal(draft.length,2);
+  assert.deepEqual(updated.rows[0],draft[0]);
+  assert.deepEqual(updated.rows[1],emptyRows(true)[1]);
+  assert.deepEqual(updated.rows[2],emptyRows(true,2)[0]);
+  assert.deepEqual(updated.rows[3],{id:'R2',kg:0,reps:'',rpe:'',rir:''});
+  assert.equal(targetWeights(updated.rows,plan).filled,0);
+});
+test('Saved targets are independent of later goal edits and rescore after corrections',()=>{
+  const m=samples()[1],plan=nextTarget(m);
+  const s={plate:plan.plate,target:plan,rows:[{id:'2',kg:47.5,reps:9},{id:'1',kg:45,reps:10}]};
+  m.goals[goalKey(m)].step=5;
+  assert.equal(nextTarget(m).rows[0].kg,50);
+  assert.deepEqual(targetScore(s),{met:1,total:2,missed:[plan.rows[0]]});
+  s.rows[1].kg=47.5;
+  assert.deepEqual(targetScore(s),{met:2,total:2,missed:[]});
+  s.rows.pop();
+  assert.deepEqual(targetScore(s),{met:1,total:2,missed:[plan.rows[0]]});
+  s.plate='Bumper';
+  assert.equal(targetScore(s),null);
+  assert.equal(targetScore({rows:[]}),null);
+});
+
+test('A missed unilateral target shows the exact side and saved values in history',async()=>{
+  const {resultText}=await import('./target-view.mjs');
+  const m=samples()[0],target=nextTarget(m);
+  const session={uni:true,target,rows:structuredClone(target.rows)};
+  session.rows.at(-1).reps--;
+  assert.equal(resultText(session),'3 of 4 set targets reached');
+  assert.equal(resultText(session,true),'3 of 4 set targets reached\nUnmet target · R2 · 30 kg × 12');
+  session.rows.at(-1).reps++;
+  assert.equal(resultText(session,true),'4 of 4 set targets reached');
 });

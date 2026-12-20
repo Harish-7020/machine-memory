@@ -33,6 +33,8 @@ export function samples(){
     ['Downtown','Lat pulldown','01','Hammer Strength',3,40,true,'2','','4']
   ].map(([gym,name,station,brand,p,weight,uni,seat,back,pad],i)=>({
     id:'example'+i,gym,name,station,brand,profile:profiles[p],plate:hasPlates(profiles[p])?plates[i-1]:'',seat,back,pad,note:'',uni,
+    goals:i===0?{'Pin-loaded|single':{min:8,max:12,step:5}}:
+      i===1?{'Plate-loaded|both':{min:8,max:10,step:2.5}}:{},
     sessions:[1,5,10,14,19].map((d,j)=>({id:'example'+i+'-'+j,uni,date:new Date(Date.now()-d*86400000).toISOString(),plate:hasPlates(profiles[p])?plates[i-1]:'',
       rows:[1,2].flatMap(n=>emptyRows(uni,n).map((r,k)=>({...r,kg:weight-[0,0,2.5,5,5][j],reps:12-n+k-(j%2),rpe:8+n/2,rir:null}))) }))
   }));
