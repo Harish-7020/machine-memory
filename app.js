@@ -1,6 +1,6 @@
 import {matchingSession,nextTarget} from './targets.mjs';
 import {resultText,showTarget} from './target-view.mjs';
-import {copyAcross,pinnedFirst,prepareMachine,switchMode,activateMachine,makeSession,matchedReps,profiles,brands,plates,hasPlates,emptyRows,validate,record,samples,repeatRows,chartValues,findMachines,filterWorkouts,describeSet} from './core.mjs';
+import {copyAcross,pinnedFirst,prepareMachine,switchMode,activateMachine,makeSession,matchedReps,profiles,brands,plates,hasPlates,emptyRows,validate,machineRecords,improvement,samples,repeatRows,chartValues,findMachines,filterWorkouts,describeSet} from './core.mjs';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const options=items=>items.map(v=>'<option>'+esc(v)+'</option>').join('');
@@ -95,7 +95,7 @@ $('find').onclick=()=>{$('machineQuery').value='';find();$('finder').showModal()
 $('machineQuery').oninput=find;
 $('machineQuery').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&$('matches').querySelectorAll('.full').length===1){e.preventDefault();$('matches').firstElementChild.click()}};
 
-function render(){
+function render(historyPlate){
   const m=current(),gyms=[...new Set(db.list.map(x=>x.gym))];
   $('sidebar').hidden=!m;
   document.querySelector('main').classList.toggle('empty',!m);
@@ -120,9 +120,9 @@ function render(){
     <h1>${esc(m.name)}</h1><p>${esc([m.brand,m.profile,m.plate].filter(Boolean).join(' · '))}</p>
     <div class="chips">${settings(m).map(v=>'<span>'+esc(v)+'</span>').join('')}</div>
     ${m.note?'<p class="notes">'+esc(m.note)+'</p>':''}`;
-  $('pin').onclick=()=>{m.pinned=!m.pinned;if(!persist()){m.pinned=!m.pinned;return}render();$('pin').focus({preventScroll:true});message(m.pinned?'Pinned to the top of this gym.':'Machine unpinned.')};
+  $('pin').onclick=()=>{m.pinned=!m.pinned;if(!persist()){m.pinned=!m.pinned;return}render($('historyPlate')?.value);$('pin').focus({preventScroll:true});message(m.pinned?'Pinned to the top of this gym.':'Machine unpinned.')};
   $('edit').onclick=()=>editor(m);
-  showRows();historyView();
+  showRows();return historyView(historyPlate);
 }
 function select(id){db.active=id;activateMachine(current());persist();render()}
 $('gymFilter').onchange=e=>select(pinnedFirst(db.list).find(m=>m.gym===e.target.value).id);
@@ -252,7 +252,7 @@ $('sessionPlate').onchange=e=>{
   const m=current();
   if(e.target.value===m.plate)delete m.draftPlates[m.uni];
   else m.draftPlates[m.uni]=e.target.value;
-  persist();showRows();showComparison();
+  persist();showRows();showComparison();historyView();
 };
 $('memo').oninput=e=>{const m=current();m.draftNotes[m.uni]=e.target.value;persist()};
 for(const k of ['rpe','rir'])$(k).onclick=()=>{db.scale=k;persist();showRows()};
@@ -282,8 +282,10 @@ $('logger').onsubmit=e=>{
   if(!persist()){
     m.sessions.shift();[m.drafts[uni],m.draftNotes[uni],m.draftPlates[uni]]=backup;return;
   }
-  message(resultText(session)||(sample()?'Sample saved for this visit.':'Session saved on this device.'));
-  render();
+  const latest=render(session.plate).bySession.get(session);
+  const highlight=latest.events.length||latest.milestone>1?achievementLabel(latest):'';
+  const result=[highlight,resultText(session)].filter(Boolean).join(' · ');
+  message(result||(sample()?'Sample saved for this visit.':'Session saved on this device.'));
 };
 function correctSession(m,s){
   const original=s.rows;
@@ -321,7 +323,7 @@ function correctSession(m,s){
     s.memo=$('changeMemo').value.trim();
     s.rows=rows;if(s.plate)s.plate=$('changePlate').value;
     if(!persist()){s.rows=original;s.plate=oldPlate;s.memo=oldMemo;return}
-    $('correct').close();render();openRecord(m.sessions.indexOf(s));message('Local session updated.');
+    $('correct').close();render($('historyPlate')?.value);openRecord(m.sessions.indexOf(s));message('Local session updated.');
   };
   $('correct').showModal();
 }
@@ -337,20 +339,92 @@ function comparison(s,latest=false){
   return `<div class="balance"><div><b>${latest?'Latest · ':''}${caption}</b>${t.skipped?'<small>'+t.skipped+' skipped (missing side or different load)</small>':''}</div>
     ${t.matched?'<span class="L">L '+t.left+' reps</span><span class="R">R '+t.right+' reps</span>':''}</div>`;
 }
-function historyView(){
-  const m=current(),list=m.sessions.filter(s=>s.uni===m.uni),sides=m.uni?['L','R']:[''];
+const trophy='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5m-5 2v5m-5 2h10M10 19h4"/></svg>';
+const sideName=side=>({L:'Left',R:'Right'}[side]||'Bilateral');
+const prName=kind=>({reps:'Rep record',load:'Weight record',assistance:'Less assistance'}[kind]);
+const milestoneName=n=>n===1?'First session':n+' sessions';
+const recordScope=(m,plate)=>[m.uni?'Unilateral':'Bilateral',m.profile,plate].filter(Boolean).join(' · ');
+const achievementLabel=({events,milestone})=>{
+  const types=new Set(events.map(e=>e.kind));
+  if(types.size>1)return 'New records';
+  if(types.size)return prName(events[0].kind);
+  return milestone?milestoneName(milestone):'';
+};
+
+function recordCards(m,records){
+  const assisted=m.profile==='Assisted bodyweight';
+  return records.tracks.map(({side,top,first})=>{
+    const name=side?sideName(side):'Bilateral';
+    if(!top)return '<div class="recordCard missing"><small>'+name+'</small><strong>—</strong><small>No sets yet</small></div>';
+    const {best,session}=top;
+    const load=improvement(first.kg,best.kg,'kg');
+    const reps=improvement(top.first.reps,best.reps,'reps');
+    const fullDate=new Date(session.date).toLocaleDateString();
+    const heading=assisted?'Least assist':'Heaviest set';
+    return `<button class="recordCard" data-i="${records.bySession.get(session).index}" title="Open ${esc(fullDate)}">
+      <span class="recordHead"><b class="${side}">${name}</b><small>${fmt(session.date)} ›</small></span>
+      <small>${heading}</small><strong>${esc(best.kg)} kg × ${esc(best.reps)}</strong>
+      ${load?'<span class="gain">'+(assisted?'↓ ':'↑ ')+esc(load)+(assisted?' less assist':' load')+'</span>':''}
+      ${reps?'<span class="gain">↑ '+esc(reps)+' reps at '+esc(best.kg)+' kg</span>':''}
+      ${!load&&!reps?'<small>Starting point</small>':''}
+    </button>`;
+  }).join('');
+}
+
+function awardDetails(entry){
+  const rows=entry.events.map(({side,kind,row,previous})=>{
+    const reps=kind==='reps';
+    const change=reps?previous.reps+' → '+row.reps+' reps at '+row.kg+' kg':previous.kg+' → '+row.kg+' kg';
+    const title=(side?sideName(side)+' · ':'')+prName(kind);
+    return '<div><b>'+esc(title)+'</b><small>'+esc(change)+' · '+esc(side?row.id:'Set '+row.id)+'</small></div>';
+  });
+  if(entry.milestone)rows.push('<div class="visit">'+trophy+' '+milestoneName(entry.milestone)+'</div>');
+  return rows.length?'<div class="achievements">'+rows.join('')+'</div>':'';
+}
+
+function openMilestones(m,records){
+  const modal=$('milestones');
+  $('milestoneFor').textContent=[m.gym,m.name,m.brand,m.station,recordScope(m,records.plate)].filter(Boolean).join(' · ');
+  const entries=$('milestoneList');
+  entries.replaceChildren();
+  for(const session of records.sessions){
+    const entry=records.bySession.get(session);
+    if(!entry.events.length&&!entry.milestone)continue;
+    const item=document.createElement('li');
+    const date=new Date(session.date).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+    item.innerHTML='<div class="line"><b>'+esc(date)+'</b><button class="text">View session ›</button></div>'+awardDetails(entry);
+    const link=item.querySelector('button');
+    link.setAttribute('aria-label','View session · '+new Date(session.date).toLocaleString());
+    link.onclick=()=>{modal.close();openRecord(entry.index)};
+    entries.append(item);
+  }
+  modal.showModal();modal.scrollTop=0;
+}
+
+function historyView(plate){
+  const m=current(),records=machineRecords(m,plate),list=records.sessions,sides=m.uni?['L','R']:[''];
+  const browse=records.choices.length>1;
   const best=r=>r?esc(r.kg)+' kg × '+esc(r.reps):'—';
-  const series=list.slice(0,6).reverse().map(s=>({session:s,date:fmt(s.date),values:chartValues(s,metric)}));
+  const series=list.slice(0,6).reverse().map(s=>({session:s,date:fmt(s.date),values:chartValues(s,metric,m.profile)}));
   const max=Math.max(1,...series.flatMap(x=>x.values).filter(Number.isFinite));
   const unit=metric==='load'?'kg':'reps';
-  $('past').innerHTML=`<div class="line"><h2>Machine history</h2><small>${m.sessions.length} saved</small></div>
-    ${list.length?`<div class="stats">${sides.map(side=>'<div><small>'+({L:'Left · ',R:'Right · '}[side]||'')+'Heaviest set</small><strong>'+best(record(list,side))+'</strong></div>').join('')}</div>
-    ${comparison(list[0],true)}<div class="line chartTop"><div class="seg"><button id="load" aria-pressed="${metric==='load'}">Peak kg</button><button id="reps" aria-pressed="${metric==='reps'}">Total reps</button></div>
+  $('past').innerHTML=`<div class="line"><h2>Machine history</h2>${list.length?'<button id="showMilestones" class="text">'+trophy+' Milestones ›</button>':''}</div>
+    <small class="recordScope">${esc(recordScope(m,browse?null:records.plate))} · ${list.length} ${list.length===1?'session':'sessions'}</small>
+    ${browse?'<label class="plateBrowser">Plate history<select id="historyPlate">'+options(records.choices)+'</select></label>':''}
+    ${list.length?`<div class="stats">${recordCards(m,records)}</div>
+    ${records.tracks.some(t=>t.top&&(t.first.kg!==t.top.best.kg||t.top.first.reps!==t.top.best.reps))?'<small class="caption gainHint">Load changes use the first matching session. Rep gains compare session bests at the same weight.</small>':''}
+    ${comparison(list[0],true)}<div class="line chartTop"><div class="seg"><button id="load" aria-pressed="${metric==='load'}">${m.profile==='Assisted bodyweight'?'Min assist':'Peak kg'}</button><button id="reps" aria-pressed="${metric==='reps'}">Total reps</button></div>
     ${m.uni?'<small class="legend"><i></i> Left <i></i> Right</small>':'<small>Bilateral</small>'}</div>
     <div class="graph">${series.map(d=>`<button class="point" data-i="${m.sessions.indexOf(d.session)}" aria-label="Open ${d.date} · ${d.values.map((v,i)=>(sides[i]||'')+' '+(v??'missing')).join(' / ')} ${unit}">
       <small>${d.values.map(v=>v??'–').join(' / ')}</small><span class="bars">${d.values.map((v,i)=>'<i class="'+sides[i]+'" style="height:'+(v==null?0:Math.max(2,80*v/max))+'px"></i>').join('')}</span><small>${d.date}</small></button>`).join('')}</div>
-    <small class="caption">Select a date to see the sets. ${m.uni?'A dash means that side was skipped.':''}</small>`:'<p>Save a '+(m.uni?'unilateral':'bilateral')+' set to start your comparison.</p>'}
-    ${m.sessions.map((s,i)=>`<details><summary>${fmt(s.date)} · ${s.uni?'Unilateral':'Bilateral'} <span>${s.rows.length} ${s.rows.length===1?'row':'rows'}</span></summary>
+    <small class="caption">Select a date to see the sets. ${m.uni?'A dash means that side was skipped.':''}</small>`:'<p>Save a '+(m.uni?'unilateral':'bilateral')+' set with this setup to start your comparison.</p>'}
+    <div class="line sessionHeader"><h3>All sessions</h3><small>${m.sessions.length} saved</small></div>
+    ${m.sessions.map((s,i)=>{
+      const entry=records.bySession.get(s),badge=achievementLabel(entry);
+      return `<details><summary>${fmt(s.date)} · ${s.uni?'Unilateral':'Bilateral'} <span>${s.rows.length} ${s.rows.length===1?'row':'rows'}</span>
+      ${badge?'<em class="recordBadge">'+trophy+badge+'</em>':''}
+      ${s.plate||s.profile&&s.profile!==m.profile?'<small class="equipmentLabel">'+esc([s.profile||m.profile,s.plate].filter(Boolean).join(' · '))+'</small>':''}</summary>
+    ${awardDetails(entry)}
     <small>${esc(new Date(s.date).toLocaleString())} · ${esc([...(s.setup||[]),s.profile,s.plate,s.note].filter(Boolean).join(' · '))}</small>
     ${s.memo?'<p class="memo">'+esc(s.memo)+'</p>':''}
     ${s.target?'<p class="score">'+esc(resultText(s,true))+'</p>':''}
@@ -358,23 +432,32 @@ function historyView(){
     ${s.rows.map(r=>'<p><b>'+esc(r.id)+'</b> &nbsp; '+best(r)+(r.rpe!=null?' · RPE '+esc(r.rpe):'')+(r.rir!=null?' · RIR '+esc(r.rir):'')+'</p>').join('')}
     ${linkMap.has(s.id)?'<p>Linked this visit · '+esc(linkMap.get(s.id).label)+'</p><small>'+esc(linkMap.get(s.id).sets.join(' / '))+'</small>':''}
     <div class="line actions"><button class="outline amend" data-i="${i}">Edit session</button>${sample()?'':'<button class="outline link" data-i="'+i+'">'+(linkMap.has(s.id)?'Unlink Hevy':'Link Hevy exercise')+'</button>'}
-    <button class="text danger delete" data-i="${i}">Delete session</button></div></details>`).join('')}`;
+    <button class="text danger delete" data-i="${i}">Delete session</button></div></details>`}).join('')}`;
+  if(browse){
+    $('historyPlate').value=records.plate;
+    $('historyPlate').onchange=e=>{
+      historyView(e.target.value);
+      $('historyPlate').focus({preventScroll:true});
+    };
+  }
+  if($('showMilestones'))$('showMilestones').onclick=()=>openMilestones(m,records);
   const graph=$('past').querySelector('.graph');
   if(graph)graph.scrollLeft=graph.scrollWidth;
-  for(const id of ['load','reps'])if($(id))$(id).onclick=()=>{metric=id;historyView();$(id).focus({preventScroll:true})};
-  for(const b of $('past').querySelectorAll('.point'))b.onclick=()=>openRecord(+b.dataset.i);
+  for(const id of ['load','reps'])if($(id))$(id).onclick=()=>{metric=id;historyView(records.plate);$(id).focus({preventScroll:true})};
+  for(const b of $('past').querySelectorAll('.point,button.recordCard'))b.onclick=()=>openRecord(+b.dataset.i);
   for(const b of $('past').querySelectorAll('.amend'))b.onclick=()=>correctSession(m,m.sessions[+b.dataset.i]);
   for(const b of $('past').querySelectorAll('.delete'))b.onclick=()=>{
     if(!confirm('Remove this session from the local log?'))return;
     const i=+b.dataset.i,removed=m.sessions.splice(i,1)[0];
     if(!persist()){m.sessions.splice(i,0,removed);return}
-    linkMap.delete(removed.id);render();
+    linkMap.delete(removed.id);render(records.plate);
   };
   for(const b of $('past').querySelectorAll('.link'))b.onclick=()=>{
     const s=m.sessions[+b.dataset.i];
-    if(linkMap.delete(s.id)){historyView();return}
+    if(linkMap.delete(s.id)){historyView(records.plate);return}
     account(s.id);
   };
+  return records;
 }
 $('privacy').onclick=()=>{
   $('sampleInfo').hidden=!sample();
@@ -401,7 +484,7 @@ async function api(path,data){
 }
 function dropLinks(){
   linkMap.clear();previews.clear();showComparison();$('connect').textContent='Connect Hevy';$('connect').title='';
-  if(current())historyView();
+  if(current())historyView($('historyPlate')?.value);
 }
 const box=$('account');
 async function status(){
@@ -474,7 +557,7 @@ async function account(target,reconfigure=false){
             btn.textContent=btn.disabled?'Already linked':session?'Link this exercise':'Compare on machine';
             btn.onclick=()=>{
               if(session){
-                linkMap.set(target,{key:ex.key,label,sets});historyView();
+                linkMap.set(target,{key:ex.key,label,sets});historyView($('historyPlate')?.value);
                 $('past').querySelectorAll('details')[m.sessions.indexOf(session)].open=true;
               }else{
                 previews.set(m.id,{label,sets});showComparison();

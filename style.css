@@ -61,7 +61,7 @@ footer{padding-top:18px;padding-bottom:24px}
 #account{overflow-wrap:anywhere}#account a{color:var(--green)}#account code{display:block;background:var(--paper);padding:10px}
 #account .primary,#account .outline{margin-top:10px}
 details{border-top:1px solid var(--edge);padding:14px 0}summary{font-weight:600}details small{display:block;margin:4px 0}details p{font-size:14px;margin:6px 0}
-.stats{display:flex;gap:12px;margin:16px 0}.stats div{flex:1;background:var(--paper);padding:12px;border-radius:12px}
+.stats{display:flex;gap:12px;margin:16px 0}
 .stats strong{display:block;font-size:20px}.stats small{font-size:13px}
 #past summary{font-size:15px}#past summary span{float:right;font-weight:400;color:var(--muted)}
 @media(max-width:830px){main{grid-template-columns:1fr;gap:14px;padding-top:16px}aside{display:grid;grid-template-columns:1fr auto;gap:9px}aside .line{grid-column:2;grid-row:1}aside h2,aside label{display:none}#gymFilter{grid-column:1;grid-row:1;margin:0}nav{display:flex;grid-column:1/-1;overflow-x:auto;margin:0}nav button{flex:none;width:auto;padding:8px 12px}nav b{font-size:14px}nav small{font-size:12px}.badge{display:none}#examples{grid-column:1/-1;min-height:26px}footer{font-size:12px}}
@@ -273,4 +273,62 @@ textarea{font:inherit;font-size:16px;font-weight:400;color:var(--ink);width:100%
   #plan summary{align-items:flex-start;min-height:30px}
   .expandPlan{line-height:24px}
   #plan small{font-size:12px}
+}
+
+/* Personal records and matching session history */
+#showMilestones,.recordBadge,.visit{display:inline-flex;align-items:center;gap:6px}
+#showMilestones{flex:none;padding-inline:0}
+.recordScope{display:block;margin-top:2px}
+.recordCard{display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;text-align:left;background:#f3f6f1;padding:14px;border:1px solid #e1e8df;border-radius:13px;line-height:1.4}
+button.recordCard:hover{border-color:#8ba886;filter:none}
+.recordHead{width:100%;display:flex;align-items:center;gap:4px;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.recordHead b{font-size:13px;border-radius:6px;padding:3px 7px;background:#e3eee0;color:var(--green)}
+.recordHead .L{background:#e2edff;color:#23579d}
+.recordHead .R{background:#feeada;color:#975319}
+.recordCard strong{font-size:22px;letter-spacing:-.035em;color:var(--ink);margin-bottom:5px}
+.recordCard small{font-weight:450}
+.recordCard .gain{display:block;color:#24663f;font-weight:600;font-size:13px;margin-top:2px}
+.gainHint{margin:-6px 0 14px}
+.recordCard.missing{border-style:dashed;justify-content:center}
+.sessionHeader{margin:22px 0 10px}
+.sessionHeader h3{margin:0}
+.recordBadge,.visit{color:#754700;font-weight:650;font-size:12px;background:#fff1cb;border-radius:6px;padding:4px 7px;line-height:1.25;font-style:normal}
+.recordBadge{margin-left:9px;vertical-align:middle}
+.recordBadge svg,.visit svg{width:15px;height:15px}
+.achievements{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;font-size:14px}
+#past .achievements{border-left:3px solid #efbf56;padding:4px 10px;margin:12px 0;background:#fffbef}
+.achievements small{display:block;margin:1px 0;font-size:13px}
+#milestones{overflow-wrap:anywhere}
+#milestoneFor{color:var(--green);font-weight:600}
+#milestoneList{list-style:none;margin:15px 0 0 7px;padding:0 0 0 21px;border-left:2px solid #cddfcf}
+#milestoneList li{position:relative;padding-bottom:14px}
+#milestoneList li:last-child{padding-bottom:2px}
+#milestoneList li::before{position:absolute;content:'';top:15px;left:-29px;width:10px;height:10px;background:#358055;box-shadow:0 0 0 3px #e8f2e5;border:2px solid white;border-radius:50%}
+#milestoneList button{padding-inline:0}
+#milestoneList .line{margin-bottom:4px;font-size:15px;flex-wrap:wrap;gap:2px 8px}
+@media(max-width:560px){
+  .stats{gap:7px;margin:12px 0}
+  .recordCard{padding:10px}
+  .recordCard strong{font-size:17px}
+  .recordHead{margin-bottom:7px}
+  .recordHead b,.recordCard small,.recordCard .gain{font-size:12px}
+  .recordHead b{padding:3px 5px}
+  .recordScope,.gainHint{font-size:12px}
+  #showMilestones{font-size:13px;gap:4px}
+  #past summary .recordBadge{display:flex;width:fit-content;margin:7px 0 0 0}
+  #milestoneList .line,#milestoneList .text{font-size:13px}
+  #milestoneList .achievements{display:grid;gap:6px;justify-items:start}
+  .sessionHeader{margin-top:16px}
+}
+@media(max-width:360px){
+  #showMilestones svg{display:none}
+  .recordCard{padding:8px}
+  .recordCard strong{font-size:16px}
+}
+#past .plateBrowser{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:500;color:var(--muted);margin:10px 0}
+#historyPlate{width:auto;max-width:65%;font-size:14px;min-height:39px;padding:6px 8px;background:#f7faf6}
+#past summary .equipmentLabel{display:block;font-weight:450;font-size:13px;color:var(--muted);margin-top:5px}
+@media(max-width:560px){
+  #past summary .equipmentLabel{font-size:12px}
+  #historyPlate{font-size:16px}
 }

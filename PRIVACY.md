@@ -4,7 +4,7 @@ This version runs on the operator’s computer at localhost. Use a private brows
 
 ## Information you enter
 
-Machine names, gyms, pins, setup notes, session reminders, rep goals, weight increments, saved set targets, equipment, set values, effort ratings and drafts for each mode are saved in this browser’s local storage. Anyone with access to this profile can view them. Target suggestions and results are calculated in this browser from the local log. Your export includes local goals and the targets saved with each session. The practice log is synthetic and stays in memory. Exit sample mode to access your own log. **Data & privacy** offers JSON export and deletion of your manually entered local log. Delete downloaded copies separately.
+Machine names, gyms, pins, setup notes, session reminders, rep goals, weight increments, saved set targets, equipment, set values, effort ratings and drafts for each mode are saved in this browser’s local storage. Anyone with access to this profile can view them. Targets, results, personal records and milestones are calculated in this browser from the local log. Records and milestones are recalculated from saved sets each time the history is shown. Your export includes local goals and the targets saved with each session. The practice log is synthetic and stays in memory. Exit sample mode to access your own log. **Data & privacy** offers JSON export and deletion of your manually entered local log. Delete downloaded copies separately.
 
 ## Optional Hevy connection
 

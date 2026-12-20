@@ -1,4 +1,4 @@
-import {emptyRows} from './core.mjs';
+import {emptyRows,historyKey} from './core.mjs';
 
 // Goals live on a machine. Each mode and resistance profile has its own settings.
 export const goalKey=m=>m.profile+'|'+(m.uni?'single':'both');
@@ -17,9 +17,8 @@ export function readGoal(minimum,maximum,increment){
 }
 
 export function matchingSession(m){
-  const plate=m.draftPlates?.[m.uni]||m.plate||'';
-  // Sessions recorded before profiles were saved inherit the original machine profile.
-  return m.sessions.find(s=>s.uni===m.uni&&(s.profile??m.profile)===m.profile&&(s.plate||'')===plate);
+  const key=historyKey(m);
+  return m.sessions.find(session=>historyKey(m,session)===key);
 }
 
 export function nextTarget(m){

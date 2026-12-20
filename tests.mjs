@@ -2,7 +2,7 @@ import {canAddLoad,goalKey,matchingSession,nextTarget,readGoal,targetScore,targe
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeServer} from './server.mjs';
-import {copyAcross,activateMachine,switchMode,prepareMachine,pinnedFirst,makeSession,matchedReps,validate,emptyRows,hasPlates,record,samples,chartValues,findMachines,repeatRows,filterWorkouts,describeSet} from './core.mjs';
+import {copyAcross,activateMachine,switchMode,prepareMachine,pinnedFirst,makeSession,matchedReps,validate,emptyRows,hasPlates,machineRecords,improvement,samples,chartValues,findMachines,repeatRows,filterWorkouts,describeSet} from './core.mjs';
 import {Readable} from 'node:stream';
 test('Pair identifiers, absent side and independent scales',()=>{
   const rows=[...emptyRows(true),...emptyRows(true,2)];
@@ -22,9 +22,10 @@ test('Plate dependency and separate peak loads',()=>{
   assert.ok(hasPlates('Plate-loaded'));assert.ok(hasPlates('Barbell / plates'));
   assert.equal(hasPlates('Pin-loaded'),false);
   const m=samples();
-  assert.notEqual(record(m[0].sessions,'L').kg,record(m[2].sessions,'L').kg);
-  assert.equal(record(m[0].sessions,'R').reps,12);
-  assert.equal(record(m[0].sessions,''),undefined);
+  const a=machineRecords(m[0]),b=machineRecords(m[2]);
+  assert.notEqual(a.tracks[0].top.best.kg,b.tracks[0].top.best.kg);
+  assert.equal(a.tracks[1].top.best.reps,12);
+  assert.deepEqual(a.tracks.map(t=>t.side),['L','R']);
 });
 function harness({apiStatus=200}={}){
   let cookie='',calls=[];
@@ -365,4 +366,135 @@ test('A missed unilateral target shows the exact side and saved values in histor
   assert.equal(resultText(session,true),'3 of 4 set targets reached\nUnmet target · R2 · 30 kg × 12');
   session.rows.at(-1).reps++;
   assert.equal(resultText(session,true),'4 of 4 set targets reached');
+});
+
+function recordMachine(...entries){
+  const uni=/^[LR]/.test(entries[0][0][0]);
+  return {profile:'Pin-loaded',plate:'',uni,sessions:entries.map((sets,i)=>({
+    id:'s'+i,uni,rows:sets.map(([id,kg,reps])=>({id,kg,reps}))
+  })).reverse()};
+}
+test('First sessions establish a baseline, same-weight ties keep their first source',()=>{
+  const m=recordMachine([['1',20,8],['2',20,10]],[['1',20,10]]);
+  const before=structuredClone(m);
+  const {tracks,bySession}=machineRecords(m);
+  assert.equal(tracks[0].top.best.id,'2');
+  assert.equal(tracks[0].top.session.id,'s0');
+  assert.equal(bySession.get(m.sessions[1]).milestone,1);
+  for(const s of m.sessions)assert.deepEqual(bySession.get(s).events,[]);
+  assert.deepEqual(m,before);
+});
+test('Records compare each side independently, with no baseline for an absent side',()=>{
+  const m=recordMachine([['R1',20,8]]);
+  assert.equal(machineRecords(m).tracks[0].top,undefined);
+  m.sessions.unshift({id:'next',uni:true,rows:[{id:'L1',kg:25,reps:6},{id:'R1',kg:20,reps:10}]});
+  const {tracks,bySession}=machineRecords(m);
+  assert.equal(tracks[0].first.kg,25);
+  assert.equal(tracks[1].top.best.reps,10);
+  assert.deepEqual(bySession.get(m.sessions[0]).events.map(e=>[e.side,e.kind]),[['R','reps']]);
+});
+test('A session earns one rep record per existing load and one peak per side',()=>{
+  const m=recordMachine([['1',10,20],['2',25,8]],[['1',25,9],['2',25,11],['3',27.5,5],['4',30,4]]);
+  const {tracks,bySession}=machineRecords(m);
+  assert.deepEqual(bySession.get(m.sessions[0]).events.map(e=>[e.kind,e.previous.kg,e.row.id]),
+    [['reps',25,'2'],['load',25,'4']]);
+  assert.equal(tracks[0].top.best.kg,30);
+  assert.equal(tracks[0].weights.get(25).first.reps,8);
+  assert.equal(tracks[0].weights.get(25).best.reps,11);
+});
+test('Weight and rep gains have different baselines, and zero is never a denominator',()=>{
+  const m=samples()[0],{tracks}=machineRecords(m);
+  assert.equal(improvement(tracks[0].first.kg,tracks[0].top.best.kg,'kg'),'20%');
+  assert.equal(improvement(tracks[0].top.first.reps,tracks[0].top.best.reps,'reps'),'10%');
+  assert.equal(improvement(tracks[1].top.first.reps,tracks[1].top.best.reps,'reps'),'9.1%');
+  assert.equal(improvement(0,2.5,'kg'),'2.5 kg');
+  assert.equal(improvement(0,0,'kg'),'');
+  assert.equal(improvement(100,100.01,'kg'),'<0.1%');
+});
+test('Zero-load sets can earn rep records before the first loaded set',()=>{
+  const m=recordMachine([['1',0,8]],[['1',0,9]],[['1',2.5,8]]);
+  const {tracks,bySession}=machineRecords(m);
+  assert.equal(tracks[0].first.kg,0);
+  assert.equal(bySession.get(m.sessions[1]).events[0].kind,'reps');
+  assert.equal(bySession.get(m.sessions[0]).events[0].kind,'load');
+});
+test('Assisted bodyweight tracks the least assistance including zero in records and charts',()=>{
+  const m=recordMachine([['1',20,8]],[['1',25,12]],[['1',15,5],['2',0,2]]);
+  m.profile='Assisted bodyweight';
+  const {tracks,bySession}=machineRecords(m);
+  assert.equal(tracks[0].top.best.kg,0);
+  assert.equal(bySession.get(m.sessions[1]).events.length,0);
+  assert.equal(bySession.get(m.sessions[0]).events[0].kind,'assistance');
+  assert.equal(improvement(20,0,'kg'),'100%');
+  assert.deepEqual(chartValues(m.sessions[0],'load',m.profile),[0]);
+  assert.deepEqual(chartValues(m.sessions[0],'reps',m.profile),[7]);
+});
+test('Matching history, charts and goals use the same mode, plate and profile',()=>{
+  const m=prepareMachine(samples()[1]);
+  m.sessions[0].plate='Bumper';
+  m.sessions[1].profile='Plate-loaded cable';
+  m.sessions[2].uni=true;m.sessions[2].rows=[{id:'L1',kg:100,reps:3}];
+  const result=machineRecords(m);
+  assert.deepEqual(result.sessions,m.sessions.slice(3));
+  assert.equal(result.sessions[0],matchingSession(m));
+  assert.equal(result.tracks[0].top.best.kg,40);
+  assert.equal(result.bySession.get(m.sessions[0]).milestone,1);
+  m.draftPlates.false='Bumper';
+  assert.deepEqual(machineRecords(m).sessions,[m.sessions[0]]);
+  m.draftPlates.false='Mixed';
+  assert.deepEqual(machineRecords(m).sessions,[]);
+  assert.equal(machineRecords(m).bySession.size,5);
+});
+test('Correcting an older entry or removing a later session recomputes awards and source indices',()=>{
+  const m=recordMachine([['1',20,9]],[['1',25,10]],[['1',25,11]]);
+  assert.equal(machineRecords(m).bySession.get(m.sessions[0]).events[0].kind,'reps');
+  m.sessions[1].rows[0].reps=12;
+  let a=machineRecords(m);
+  assert.equal(a.bySession.get(m.sessions[0]).events.length,0);
+  assert.equal(a.tracks[0].top.session,m.sessions[1]);
+  m.sessions.splice(1,1);
+  a=machineRecords(m);
+  assert.equal(a.bySession.get(m.sessions[0]).events[0].kind,'load');
+  assert.equal(a.bySession.get(a.tracks[0].top.session).index,0);
+});
+test('Session milestones count matching visits once, regardless of rows or elapsed dates',()=>{
+  const m=recordMachine(...Array.from({length:101},()=>[['L1',20,8],['R1',20,8]]));
+  const result=machineRecords(m);
+  assert.deepEqual([...result.bySession.values()].map(x=>x.milestone).filter(Boolean),[1,5,10,25,50,100]);
+  assert.equal(result.sessions.length,101);
+  assert.equal(result.sessions[0].id,'s100');
+  assert.equal(result.tracks[1].top.session.id,'s0');
+});
+
+test('Browsing another plate history leaves the draft, previous session and next target untouched',()=>{
+  const m=prepareMachine(samples()[1]);
+  m.sessions[1].plate='Bumper';
+  m.sessions[1].rows[0].kg=65;
+  m.sessions[2].profile='Plate-loaded cable';m.sessions[2].plate='Mixed';
+  m.sessions[3].uni=true;m.sessions[3].plate='Calibrated steel';
+  const before=structuredClone(m);
+  const target=nextTarget(m);
+  const other=machineRecords(m,'Bumper');
+  assert.deepEqual(other.choices,[m.plate,'Bumper']);
+  assert.equal(other.plate,'Bumper');
+  assert.equal(other.tracks[0].top.best.kg,65);
+  assert.equal(other.bySession.get(other.tracks[0].top.session).index,1);
+  assert.equal(matchingSession(m),m.sessions[0]);
+  assert.deepEqual(nextTarget(m),target);
+  assert.deepEqual(m,before);
+  assert.equal(machineRecords(m,'Mixed').plate,m.plate);
+  m.sessions.splice(1,1);
+  assert.equal(machineRecords(m,'Bumper').plate,m.plate);
+});
+test('Saving a plate override can keep that history visible after the logging default returns',()=>{
+  const m=prepareMachine(samples()[1]);
+  m.draftPlates.false='Bumper';
+  assert.equal(machineRecords(m).sessions.length,0);
+  const s=makeSession(m,[{id:'1',kg:'55',reps:'8'}],'extra','today');
+  m.sessions.unshift(s);
+  delete m.draftPlates.false;
+  assert.equal(machineRecords(m).plate,'Rubber-coated');
+  assert.deepEqual(machineRecords(m,s.plate).sessions,[s]);
+  assert.equal(machineRecords(m,s.plate).bySession.get(s).milestone,1);
+  assert.equal(matchingSession(m),m.sessions[1]);
 });

@@ -21,9 +21,75 @@ export function validate(rows){
   if(!result.length)throw Error('Fill in at least one set.');
   return result;
 }
-export function record(sessions,side){
-  const sets=sessions.flatMap(x=>x.rows).filter(x=>side?x.id.startsWith(side):!/[LR]/.test(x.id));
-  return sets.sort((a,b)=>b.kg-a.kg||b.reps-a.reps)[0];
+// Sessions are stored newest first. Rebuild achievements from the saved rows so
+// correcting or removing a session also corrects every later comparison.
+const currentPlate=m=>m.draftPlates?.[m.uni]||m.plate||'';
+export function historyKey(machine,session){
+  const profile=session?.profile??machine.profile;
+  const plate=session?session.plate:currentPlate(machine);
+  return JSON.stringify([session?.uni??machine.uni,profile,plate||'']);
+}
+
+function trackSide(track,side,session,assisted,events){
+  // Only the best set at each weight competes with earlier sessions.
+  const atWeight=new Map();
+  for(const row of session.rows){
+    if(side&&!row.id.startsWith(side))continue;
+    if(row.reps>(atWeight.get(row.kg)?.reps??0))atWeight.set(row.kg,row);
+  }
+  if(!atWeight.size)return;
+  const better=(kg,old)=>assisted?kg<old:kg>old;
+  let peak;
+  for(const row of atWeight.values()){
+    if(!peak||better(row.kg,peak.kg))peak=row;
+    const previous=track.weights.get(row.kg);
+    if(!previous)track.weights.set(row.kg,{first:row,best:row,session});
+    else if(row.reps>previous.best.reps){
+      events.push({kind:'reps',side,row,previous:previous.best});
+      previous.best=row;
+      previous.session=session;
+    }
+  }
+  if(!track.first)track.first=peak;
+  else if(better(peak.kg,track.top.best.kg)){
+    events.push({kind:assisted?'assistance':'load',side,row:peak,previous:track.top.best});
+  }else return;
+  // The referenced entry also follows later rep records at the top weight.
+  track.top=track.weights.get(peak.kg);
+}
+
+export function machineRecords(machine,requestedPlate){
+  const groups=new Map(),bySession=new Map();
+  const available=new Set([machine.plate,currentPlate(machine)].filter(Boolean));
+  for(let i=machine.sessions.length-1;i>=0;i--){
+    const session=machine.sessions[i],id=historyKey(machine,session);
+    const profile=session.profile??machine.profile;
+    if(session.uni===machine.uni&&profile===machine.profile&&session.plate)available.add(session.plate);
+    const assisted=profile==='Assisted bodyweight';
+    if(!groups.has(id)){
+      const tracks=(session.uni?['L','R']:['']).map(side=>({side,weights:new Map()}));
+      groups.set(id,{tracks,sessions:[]});
+    }
+    const group=groups.get(id),events=[];
+    const count=group.sessions.push(session);
+    const milestone=[1,5,10,25].includes(count)||count%50===0?count:0;
+    for(const track of group.tracks)trackSide(track,track.side,session,assisted,events);
+    bySession.set(session,{events,milestone,index:i});
+  }
+  // Browsing another plate type must never change the logger or next target.
+  const plate=available.has(requestedPlate)?requestedPlate:currentPlate(machine);
+  const active=groups.get(historyKey(machine,{uni:machine.uni,plate}));
+  return {bySession,plate,choices:[...available],tracks:active?.tracks??[],sessions:active?.sessions.reverse()??[]};
+}
+
+// Return the magnitude, with an absolute gain when a relative baseline is undefined.
+export function improvement(first,best,unit){
+  const amount=Math.abs(best-first);
+  if(!amount)return '';
+  if(!first)return amount+' '+unit;
+  const pct=amount/first*100;
+  if(!Number.isFinite(pct))return amount+' '+unit;
+  return pct<0.1?'<0.1%':Number(pct.toFixed(1))+'%';
 }
 export function samples(){
   return [
@@ -111,12 +177,13 @@ export function findMachines(list,query){
   });
 }
 
-export function chartValues(session,metric){
+export function chartValues(session,metric,profile=session.profile){
   return (session.uni?['L','R']:['']).map(side=>{
     const rows=session.rows.filter(row=>!side||row.id.startsWith(side));
     if(!rows.length)return null;
     if(metric==='reps')return rows.reduce((sum,r)=>sum+r.reps,0);
-    return Math.max(...rows.map(r=>r.kg));
+    const kg=rows.map(r=>r.kg);
+    return profile==='Assisted bodyweight'?Math.min(...kg):Math.max(...kg);
   });
 }
 
