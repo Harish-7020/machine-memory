@@ -16,3 +16,4 @@ machine-memory*.json
 coverage/
 .DS_Store
 Thumbs.db
+Hevy-Web-QA.md

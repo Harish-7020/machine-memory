@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeServer} from './server.mjs';
-import {validate,emptyRows,hasPlates,record,samples,chartValues,findMachines,repeatRows,filterWorkouts,describeSet} from './core.mjs';
+import {copyAcross,activateMachine,switchMode,prepareMachine,pinnedFirst,makeSession,matchedReps,validate,emptyRows,hasPlates,record,samples,chartValues,findMachines,repeatRows,filterWorkouts,describeSet} from './core.mjs';
 import {Readable} from 'node:stream';
 test('Pair identifiers, absent side and independent scales',()=>{
   const rows=[...emptyRows(true),...emptyRows(true,2)];
@@ -40,7 +40,7 @@ function harness({apiStatus=200}={}){
     if(apiStatus!==200)return new Response(null,{status:apiStatus});
     assert.equal(options.headers.Authorization,'Bearer access2');
     assert.equal(url,'https://api.hevyapp.com/v1/workouts?page=1&pageSize=10');
-    return Response.json({page_count:2,workouts:[{id:'w1',title:'Workout',description:'private',exercises:[{title:'Row',sets:[{weight_kg:40,reps:8,rpe:9}]}]}]});
+    return Response.json({page_count:2,workouts:[{id:'w1',title:'Workout',description:'private',exercises:[{title:'Row',sets:[{weight_kg:40,reps:8,rpe:9},{duration_seconds:82,distance_meters:350}]}]}]});
   }});
   async function call(url,body,headers={}){
     const req=Readable.from(body?[JSON.stringify(body)]:[]);
@@ -69,6 +69,7 @@ test('OAuth state, server exchange, concurrent refresh, workout fields and disco
   const result=await Promise.all([call('/api/workouts'),call('/api/workouts')]);
   assert.deepEqual(calls,['authorization_code','refresh_token']);
   assert.equal(result[0].data.workouts[0].exercises[0].sets[0].kg,40);
+  assert.equal(describeSet(result[0].data.workouts[0].exercises[0].sets[1]),'350 m · 1 min 22 s');
   assert.ok(!JSON.stringify(result).includes('private'));
   assert.equal((await call('/api/disconnect',{})).status,200);
   assert.equal((await call('/api/workouts')).status,401);
@@ -159,4 +160,83 @@ test('Finder distinguishes stations, brands and gyms regardless of word order',(
   assert.equal(findMachines(list,'leg extension').length,2);
   assert.equal(findMachines(list,'absent').length,0);
   assert.equal(findMachines(list,'').length,list.length);
+});
+
+test('Extra spaces, pasted dashes and accents do not cause false empty states',()=>{
+  const machines=samples();
+  const workouts=[{title:'Leg day',exercises:[{title:'Leg Extension (Machine)'}]}];
+  for(const q of ['leg   EXTENSION','  Leg–Extension  ','lég    extension']){
+    assert.equal(filterWorkouts(workouts,q)[0].exercises.length,1);
+    assert.equal(findMachines(machines,q).length,2);
+  }
+  assert.equal(findMachines(machines,'pin loaded').length,2);
+  assert.equal(findMachines(machines,'  ').length,machines.length);
+});
+test('Pinning works across gyms and does not rewrite inventory order',()=>{
+  const list=samples();
+  list[2].pinned=true;list[3].pinned=true;
+  assert.deepEqual(pinnedFirst(list).map(x=>x.id),['example2','example3','example0','example1']);
+  assert.equal(findMachines(list,'leg')[0],list[2]);
+  list[2].pinned=false;list[3].pinned=false;
+  assert.deepEqual(pinnedFirst(list).map(x=>x.id),samples().map(x=>x.id));
+});
+test('Mode switch preserves the profile and isolates old and new drafts',()=>{
+  const m=samples()[1];
+  m.today='Bumper';prepareMachine(m);
+  m.draftNotes.false='   Change grip   ';
+  switchMode(m,true);
+  assert.equal(m.defaultUni,false);
+  const next=makeSession(m,[{id:'L1',kg:10,reps:4}],1,'today');
+  assert.equal(next.plate,m.plate);assert.equal(next.memo,'');
+  m.draftNotes.true='Unilateral only';m.draftPlates.true='Mixed';
+  switchMode(m,false);
+  const old=makeSession(m,[{id:'1',kg:30,reps:6,rir:0}],2,'today');
+  assert.equal(old.plate,'Bumper');assert.equal(old.memo,'Change grip');
+  assert.equal(old.rows[0].rir,0);
+  assert.equal(m.draftNotes.true,'Unilateral only');
+  assert.equal(m.draftPlates.true,'Mixed');
+  assert.equal(m.today,undefined);
+});
+test('Selecting a station uses its default unless a draft is in progress',()=>{
+  const m=samples()[1];
+  switchMode(m,true);activateMachine(m);assert.equal(m.uni,false);
+  switchMode(m,true);m.drafts={true:emptyRows(true)};m.drafts.true[0].rir=0;
+  activateMachine(m);assert.equal(m.uni,true);
+  m.drafts.true=emptyRows(true);activateMachine(m);assert.equal(m.uni,false);
+});
+test('Only same-number, equal-load pairs count and order is irrelevant',()=>{
+  const s={uni:true,rows:[
+    {id:'R2',kg:25,reps:10},{id:'L1',kg:25,reps:12},
+    {id:'L3',kg:25,reps:20},{id:'R3',kg:30,reps:8},
+    {id:'R4',kg:0,reps:8},{id:'L4',kg:0,reps:6}
+  ]};
+  assert.deepEqual(matchedReps(s),{matched:1,skipped:3,left:6,right:8});
+  s.rows[3].kg=25;
+  assert.deepEqual(matchedReps(s),{matched:2,skipped:2,left:26,right:16});
+  assert.equal(matchedReps({uni:false}),null);
+});
+test('Duration and distance alone are meaningful Hevy sets',()=>{
+  assert.equal(describeSet({seconds:30}),'30 s');
+  assert.equal(describeSet({seconds:3605,meters:5000}),'5000 m · 1 h 5 s');
+  assert.equal(describeSet({meters:0,seconds:60}),'0 m · 1 min');
+  assert.equal(describeSet({seconds:null,meters:null}),'');
+});
+
+test('Copy in either direction keeps zero load and never copies effort or overwrites values',()=>{
+  const rows=[...emptyRows(true),...emptyRows(true,2)];
+  Object.assign(rows[1],{kg:0,reps:'8',rir:0,rpe:10});
+  Object.assign(rows[0],{reps:'10',rir:'2'});
+  Object.assign(rows[2],{kg:'12.5',reps:9,rpe:8});
+  assert.equal(copyAcross(rows,'R'),1);
+  assert.deepEqual(rows[0],{id:'L1',kg:0,reps:'10',rpe:'',rir:'2'});
+  assert.equal(copyAcross(rows,'L'),2);
+  assert.deepEqual(rows[3],{id:'R2',kg:'12.5',reps:9,rpe:'',rir:''});
+  assert.equal(copyAcross(rows,'L'),0);
+  assert.deepEqual(rows[1],{id:'R1',kg:0,reps:'8',rir:0,rpe:10});
+});
+test('Copy only targets a matching pair, even with a missing side or reversed row order',()=>{
+  const rows=[{id:'R2',kg:20,reps:7},{id:'L1',kg:'',reps:''},{id:'L2',kg:15,reps:''}];
+  assert.equal(copyAcross(rows,'R'),1);
+  assert.deepEqual(rows[1],{id:'L1',kg:'',reps:''});
+  assert.deepEqual(rows[2],{id:'L2',kg:15,reps:7});
 });

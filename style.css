@@ -56,7 +56,7 @@ input::-webkit-inner-spin-button{appearance:none}
 dialog{width:min(94vw,550px);border:none;color:inherit;border-radius:20px;padding:24px;max-height:90dvh}dialog::backdrop{background:#11231f88;backdrop-filter:blur(3px)}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
 .setup{grid-template-columns:repeat(3,minmax(0,1fr))}.setup label{margin-top:0}
-#toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);max-width:90vw;border-radius:12px;padding:12px 20px;background:#11231f;color:white;box-shadow:0 8px 30px #0003;z-index:9}
+#toast{position:fixed;pointer-events:none;width:max-content;bottom:28px;left:50%;transform:translateX(-50%);max-width:90vw;border-radius:12px;padding:12px 20px;background:#11231f;color:white;box-shadow:0 8px 30px #0003;z-index:9}
 footer{padding-top:18px;padding-bottom:24px}
 #account{overflow-wrap:anywhere}#account a{color:var(--green)}#account code{display:block;background:var(--paper);padding:10px}
 #account .primary,#account .outline{margin-top:10px}
@@ -171,7 +171,7 @@ main.empty{display:block}
   #repeat{font-size:13px}
   .options{margin:9px 0}
   .chartTop .seg button,.legend{font-size:12px}
-  #past .point small{font-size:11px}#past .graph{gap:2px}
+  #past .point small{font-size:11px}#past .graph{gap:5px}
   .lower{margin:10px 0}
   #past .point{padding:4px 2px}
   .actions{gap:6px}
@@ -200,4 +200,37 @@ main.empty{display:block}
   .seg button{padding-inline:6px}
   .pitch{display:block}
   #try{margin-bottom:0}
+}
+
+.tools{display:flex;align-items:center;gap:7px;flex:none}
+#hero #pin{font:23px/1 "Segoe UI Symbol","Segoe UI",sans-serif;padding:4px 7px;min-width:38px}
+#hero #pin[aria-pressed=true]{color:var(--accent);background:#43614e}
+.star{color:var(--green)}
+textarea{font:inherit;font-size:16px;font-weight:400;color:var(--ink);width:100%;border-radius:10px;border:1px solid var(--edge);resize:vertical;padding:10px 12px}
+#memoBox{font-size:14px;border:0;padding:10px 0 6px}
+#memoBox summary{color:var(--green);padding:5px 0;width:fit-content}
+#memoBox label{font-size:13px;color:var(--muted);margin:3px 0}
+#lastMemo,.memo{font-size:14px;white-space:pre-wrap;border-left:3px solid #81a994;background:var(--paper);border-radius:0 7px 7px 0;padding:8px 12px;color:#324941;overflow-wrap:anywhere}
+#lastMemo{margin:2px 0 14px}
+.balance{display:flex;align-items:center;flex-wrap:wrap;gap:7px;border:1px solid var(--edge);border-radius:12px;margin:14px 0;padding:12px;font-size:14px}
+.balance>div{flex:1 0 140px}
+.balance small{display:block;font-size:13px;color:var(--muted);margin:3px 0 0}
+.balance span{border-radius:7px;padding:6px 10px;font-weight:650}
+@media(max-width:560px){
+  .balance>div{flex:1 0 100%}
+  .balance span{flex:1;text-align:center}
+  #hero .eyebrow{letter-spacing:1px}
+  #hero .line{gap:6px}
+  #hero .tools{gap:5px}
+  #memoBox{padding-top:2px}
+  #matches small{font-size:13px}
+}
+
+.lower{flex-wrap:wrap}
+#copy{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+#copy button{color:var(--green);background:var(--paper);padding:6px 12px;white-space:nowrap}
+@media(max-width:560px){
+  #copy{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;text-align:center}
+  #copy span{grid-column:1/-1;font-size:12px}
+  #copy button{min-height:38px;padding:6px 9px}
 }

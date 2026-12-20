@@ -16,10 +16,18 @@ npm start
 Open [localhost:3977](http://localhost:3977) in your browser. On Windows, double-click **Start Machine Memory.cmd** to start the server. Keep the server running while using the app.
 
 1. Switch the example between the two machines, then choose **Try sample data**. The practice log is separate from your real log and resets when you reload.
-2. Switch between two leg extension stations. Look at the saved seat positions and previous weights. Change the gym to see a different inventory, or use **Find machine** to search across all gyms by brand, station, machine or resistance type. Press Enter for a single match.
-3. Tap a previous set to reuse its load and reps. **Reuse kg & reps** fills blank weights and reps for the whole session, keeping the effort ratings you enter today. Try **Unilateral**, add a pair and edit L1 and R1 separately. **Copy left to right** fills only blanks. Leave every field on a side blank to skip it. Enter 0 kg for no added load.
-4. Enter RPE 8.5, switch to RIR, then enter 0. Save and expand the session. Both ratings are preserved without conversion. Switch between peak weight and total reps in the chart. Select a date to inspect that session. **Edit session** corrects local set values without touching the current draft, session date or Hevy history.
-5. Try a plate-loaded machine. Set a default plate type, then choose another for today’s session. **Exit sample** to return to your own log.
+2. Switch between the two leg extensions. Compare the seat positions and previous weights. Star a machine to pin it to the top of its gym and **Find machine** results. Search across gyms by station, brand, exercise or resistance profile. Try `leg   extension` or `pin loaded`. A single match opens with Enter.
+3. Try **Edit setup** → **Copy setup to a new machine**. Enter a new station or gym. The copy keeps setup notes and equipment defaults. Its history, session notes and drafts start empty and the star starts off.
+4. In **Unilateral**, add a pair. Enter weight and reps on either side and use **L → R** or **R → L** to fill blank weights and reps on the other side. Enter 0 kg for no added load. Leave all fields empty on a side to skip it.
+5. Enter RPE 8.5, switch to RIR, then enter 0. Add a **Session note** and save. Expand the entry to check both ratings. The note appears the next time you log that machine in the same mode.
+6. Under **Machine history**, compare the latest session and open a chart date. **Edit session** lets you correct local values and notes. **Exit sample** returns to your own log.
+
+## How the log works
+
+- **Machine defaults** are saved under **Edit setup**. The bilateral and unilateral buttons switch between separate drafts, including their plate selections and reminders. Selecting a machine with no current draft restores its default mode. For plate-loaded equipment, **Plates used today** changes just the current session.
+- **Reuse kg & reps** fills empty weights and reps from the last session in the same mode. Tapping a row’s previous values replaces that row’s weight and reps. Neither action changes effort ratings. RPE and RIR are independent and never converted or copied between sides.
+- **Same load** compares reps only for pairs with the same set number and weight, such as L1 and R1 at 25 kg. It shows how many pairs were skipped because a side was missing or the weights differed. The **Total reps** chart includes all logged rows for each side. A dash means the side was skipped.
+- The chart shows up to six recent sessions for the selected mode. The list below it includes both modes and preserves the setup recorded when each session was saved.
 
 ## Optional Hevy integration
 
@@ -27,7 +35,7 @@ The authorizing account grants only [read-workout](https://developers.hevy.com/a
 
 - In [Hevy OAuth apps](https://developers.hevy.com/apps), register the callback `http://localhost:3977/oauth/callback` exactly. Choose only **read-workout** and review the [developer terms](https://developers.hevy.com/terms).
 - Click **Connect Hevy** on your local instance. Enter the client ID and secret locally or supply HEVY_CLIENT_ID and HEVY_CLIENT_SECRET as environment variables to the server. Keep credentials out of source code, screenshots and issue reports.
-- Authorize through Hevy. Browse ten workouts per page. Search the current page by exercise or workout name. **Older** and **Newer** retain the search. **Refresh workouts** reloads the current page.
+- Authorize through Hevy. Browse ten workouts per page. Search the current page by exercise or workout name. **Older** and **Newer** retain the search. **Refresh workouts** reloads the current page. **Clear search** restores results after an empty search. Set previews include duration and distance when supplied by Hevy.
 - With a machine selected, choose **Compare with Hevy history** and select an exercise. You can also choose **Link Hevy exercise** from a saved local session. Comparisons and links last only for the current visit. Machine selection is manual. The app cannot determine a machine or a left/right assignment from set order.
 - Use **Disconnect** to end the local server session. You can also revoke the grant in Hevy under Apps and AI plugins.
 
@@ -41,7 +49,7 @@ The browser gets workout details through a local Node server. OAuth credentials 
 
 - `server.mjs` handles the local server, OAuth state, token refresh and the read-only workout endpoint.
 - `app.js` handles the interface, local logging and temporary comparisons.
-- `core.mjs` contains validation, sample workouts, equipment choices, peak-load and search logic.
+- `core.mjs` contains validation, sample workouts, equipment choices, draft handling, set comparisons and search logic.
 - `tests.mjs` uses Node's test runner and simulated API responses. It needs no account or network access.
 
 Please use synthetic examples when reporting issues. Never include workout history, account identifiers, client secrets or tokens.

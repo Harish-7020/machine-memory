@@ -51,7 +51,8 @@ export function makeServer({port=3977, request=fetch, clientId=process.env.HEVY_
     if(!Array.isArray(data.workouts)) throw failure(502,'Unexpected Hevy workout format.');
     return {pages:data.page_count||1,workouts:data.workouts.map(w=>({
       id:w.id,title:w.title,date:w.start_time,exercises:(w.exercises||[]).map((x,i)=>({
-        title:x.title,key:w.id+'/'+i,sets:(x.sets||[]).map(set=>({kg:set.weight_kg,reps:set.reps,rpe:set.rpe,type:set.type}))
+        title:x.title,key:w.id+'/'+i,sets:(x.sets||[]).map(set=>({kg:set.weight_kg,reps:set.reps,rpe:set.rpe,type:set.type,
+          meters:set.distance_meters,seconds:set.duration_seconds}))
       }))
     }))};
   }

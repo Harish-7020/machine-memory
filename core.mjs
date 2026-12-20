@@ -39,21 +39,51 @@ export function samples(){
 }
 
 // Workout data is displayed for this visit only. No side or effort conversion is inferred.
+export function normalizeLabel(value){
+  return String(value??'').normalize('NFKD').replace(/\p{M}/gu,'').trim().toLowerCase()
+    .replace(/[\s\p{Pd}()]+/gu,' ').trim();
+}
 export function filterWorkouts(workouts,query){
-  const norm=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
-  const words=norm(query).split(/\s+/).filter(Boolean);
+  const words=normalizeLabel(query).split(' ').filter(Boolean);
   if(!words.length)return workouts;
   return workouts.map(w=>({...w,exercises:w.exercises.filter(e=>{
-    const text=norm([w.title,e.title].join(' '));
+    const text=normalizeLabel([w.title,e.title].join(' '));
     return words.every(word=>text.includes(word));
   })})).filter(w=>w.exercises.length);
+}
+function timeLabel(seconds){
+  if(!Number.isFinite(seconds)||seconds<0)return '';
+  let n=Math.round(seconds);
+  const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;
+  if(!h&&!m)return seconds+' s';
+  return [h?h+' h':'',m?m+' min':'',s?s+' s':''].filter(Boolean).join(' ');
 }
 export function describeSet(set){
   const kind={warmup:'Warm-up',dropset:'Drop set',failure:'Failure'}[set.type];
   const fields=[Number.isFinite(set.kg)?set.kg+' kg':'',
-    Number.isFinite(set.reps)?set.reps+' reps':'',Number.isFinite(set.rpe)?'RPE '+set.rpe:''].filter(Boolean);
+    Number.isFinite(set.reps)?set.reps+' reps':'',
+    Number.isFinite(set.meters)?set.meters+' m':'',timeLabel(set.seconds),Number.isFinite(set.rpe)?'RPE '+set.rpe:''].filter(Boolean);
   if(!fields.length)return '';
   return (typeof kind==='string'?kind+' · ':'')+fields.join(' · ');
+}
+
+// Fill only missing load and rep fields on the opposite side of the same pair.
+export function copyAcross(rows,from){
+  const source=new Map(rows.filter(r=>r.id[0]===from).map(r=>[r.id.slice(1),r]));
+  const target=from==='L'?'R':'L';
+  let filled=0;
+  for(const r of rows){
+    if(r.id[0]!==target)continue;
+    const other=source.get(r.id.slice(1));
+    if(!other)continue;
+    for(const field of ['kg','reps']){
+      if((r[field]===''||r[field]==null)&&other[field]!==''&&other[field]!=null){
+        r[field]=other[field];
+        filled++;
+      }
+    }
+  }
+  return filled;
 }
 
 // Reuse only weight and reps. Effort is specific to today's set.
@@ -72,9 +102,9 @@ export function repeatRows(rows, previous){
 }
 
 export function findMachines(list,query){
-  const words=query.toLowerCase().trim().split(/\s+/);
-  return list.filter(m=>{
-    const label=[m.gym,m.name,m.station,m.brand,m.profile].join(' ').toLowerCase();
+  const words=normalizeLabel(query).split(' ');
+  return pinnedFirst(list).filter(m=>{
+    const label=normalizeLabel([m.gym,m.name,m.station,m.brand,m.profile].join(' '));
     return words.every(word=>label.includes(word));
   });
 }
@@ -86,4 +116,55 @@ export function chartValues(session,metric){
     if(metric==='reps')return rows.reduce((sum,r)=>sum+r.reps,0);
     return Math.max(...rows.map(r=>r.kg));
   });
+}
+
+// Keep the saved list in creation order so unpinning restores the original order.
+export function pinnedFirst(list){
+  return [...list.filter(m=>m.pinned),...list.filter(m=>!m.pinned)];
+}
+
+// Older profiles stored a single current mode and optional plate override.
+export function prepareMachine(m){
+  m.defaultUni??=m.uni;
+  m.draftNotes??={};
+  m.draftPlates??={};
+  if(m.today){
+    m.draftPlates[m.uni]??=m.today;
+    delete m.today;
+  }
+  return m;
+}
+
+export function switchMode(m,uni){
+  prepareMachine(m);
+  m.uni=uni;
+}
+
+export function activateMachine(m){
+  prepareMachine(m);
+  const pending=m.drafts?.[m.uni]?.some(r=>['kg','reps','rpe','rir'].some(k=>r[k]!=null&&r[k]!==''));
+  if(!pending&&!m.draftNotes[m.uni]&&!m.draftPlates[m.uni])m.uni=m.defaultUni;
+}
+
+export function makeSession(m,rows,id,date){
+  prepareMachine(m);
+  return {id,date,uni:m.uni,rows:validate(rows),plate:m.draftPlates[m.uni]||m.plate,
+    memo:(m.draftNotes[m.uni]||'').trim(),note:m.note};
+}
+
+// Compare only left/right rows with the same ordinal and weight.
+export function matchedReps(session){
+  if(!session?.uni)return null;
+  const pairs=new Map();
+  for(const r of session.rows){
+    const n=r.id.slice(1);
+    if(!pairs.has(n))pairs.set(n,{});
+    pairs.get(n)[r.id[0]]=r;
+  }
+  const totals={left:0,right:0,matched:0,skipped:0};
+  for(const {L,R} of pairs.values()){
+    if(!L||!R||L.kg!==R.kg){totals.skipped++;continue}
+    totals.left+=L.reps;totals.right+=R.reps;totals.matched++;
+  }
+  return totals;
 }

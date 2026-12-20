@@ -44,11 +44,18 @@
 <div class="line"><h2>Log sets</h2><div class="seg" id="mode"><button id="both">Bilateral</button><button id="one">Unilateral</button></div></div>
 <div class="line options"><span class="small" id="hint"></span><div class="seg"><button id="rpe">RPE</button><button id="rir">RIR</button></div></div>
 <div class="line last" id="last" hidden><span class="small" id="lastDate"></span><button type="button" id="repeat">Reuse kg &amp; reps</button></div>
+<p id="lastMemo" hidden></p>
 <form id="logger">
 <div class="row headings"><span>Set</span><span>Previous</span><span>kg</span><span>Reps</span><span id="effort"></span><span></span></div>
 <div id="rows"></div>
-<div class="line lower"><button type="button" class="outline" id="plus"></button><button type="button" class="text" id="copy">Copy left to right</button></div>
+<div class="line lower"><button type="button" class="outline" id="plus"></button><div id="copy" role="group" aria-label="Copy empty kg and reps">
+<span>Copy kg &amp; reps</span><button type="button" id="fromLeft" aria-label="Copy left to right" title="Fill blank kg and reps on the right">L → R</button>
+<button type="button" id="fromRight" aria-label="Copy right to left" title="Fill blank kg and reps on the left">R → L</button></div></div>
 <label id="today" hidden>Plates used today<select id="sessionPlate"></select></label>
+<details id="memoBox"><summary>Session note</summary>
+<label for="memo">Reminder for next time</label>
+<textarea rows="2" maxlength="240" placeholder="e.g. Use the short handle for the last set" id="memo"></textarea>
+</details>
 <span role="alert" id="logError"></span>
 <button class="primary full" id="save">Save session</button></form>
 </section>
@@ -65,6 +72,7 @@
 <div class="changeRow headings"><span>Set</span><span>kg</span><span>Reps</span><span>RPE</span><span>RIR</span></div>
 <div id="changeRows"></div>
 <label id="changePlateLabel" hidden>Plate type<select id="changePlate"></select></label>
+<label>Session note<textarea id="changeMemo" rows="2" maxlength="240"></textarea></label>
 <p class="small">Changes apply only to this local session. Clear all four values to omit a side or set.</p>
 <p id="changeError" role="alert"></p>
 <button class="primary full">Save changes</button>
@@ -87,12 +95,14 @@
 <label>Setup notes<input name="note" maxlength="180" placeholder="Handle, grip or range of motion"></label>
 <p role="alert" id="editorError"></p>
 <button class="primary full">Save machine</button>
+<button id="duplicate" class="text full" type="button">Copy setup to a new machine</button>
 <button class="text full danger" type="button" id="remove">Delete machine</button>
 </form></dialog>
 <dialog id="hevy"><div class="line"><h2>Hevy connection</h2><button class="close" aria-label="Close">×</button></div><div id="account"></div></dialog>
 <dialog id="data"><div class="line"><h2>Your data</h2><button class="close" aria-label="Close">×</button></div>
-<p>This single-user build keeps your manually entered machines, drafts and sessions in this browser on this device. Anyone using this browser profile can view them. Clearing site data removes them.</p>
+<p>This single-user build keeps your manually entered machines, drafts, notes and sessions in this browser on this device. Anyone using this browser profile can view them. Clearing site data removes them.</p>
 <p>Workout previews and comparisons from Hevy disappear on reload. They are excluded from your local data export. Disconnect to clear them. Revoke access in Hevy under Apps and AI plugins. This app never writes to Hevy.</p>
+<p id="sampleInfo" hidden><strong>Sample mode</strong> uses temporary examples. Exit the sample to export or clear your own log.</p>
 <button id="export" class="primary full">Export local log as JSON</button>
 <button id="clear" class="text danger full">Clear my local log</button></dialog>
 <div id="toast" role="status" hidden></div>

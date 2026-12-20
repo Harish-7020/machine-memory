@@ -1,4 +1,4 @@
-import {profiles,brands,plates,hasPlates,emptyRows,validate,record,samples,repeatRows,chartValues,findMachines,filterWorkouts,describeSet} from './core.mjs';
+import {copyAcross,pinnedFirst,prepareMachine,switchMode,activateMachine,makeSession,matchedReps,profiles,brands,plates,hasPlates,emptyRows,validate,record,samples,repeatRows,chartValues,findMachines,filterWorkouts,describeSet} from './core.mjs';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const options=items=>items.map(v=>'<option>'+esc(v)+'</option>').join('');
@@ -77,17 +77,21 @@ preview(0);
 function find(){
   const hits=findMachines(db.list,$('machineQuery').value);
   const box=$('matches');box.replaceChildren();
-  if(!hits.length)box.textContent='No matches. Try the gym name or station number.';
+  if(!hits.length){
+    box.textContent='No matches for this search. ';
+    const reset=document.createElement('button');reset.textContent='Show all machines';
+    reset.onclick=()=>{$('machineQuery').value='';find();$('machineQuery').focus()};box.append(reset);return;
+  }
   for(const m of hits){
     const b=document.createElement('button');b.className='full';
-    b.innerHTML='<b>'+esc(m.name)+'</b><small>'+esc([m.gym,m.brand,m.station,m.profile].filter(Boolean).join(' · '))+'</small>';
+    b.innerHTML='<b>'+(m.pinned?'★ ':'')+esc(m.name)+'</b><small>'+esc([m.gym,m.brand,m.station,m.profile].filter(Boolean).join(' · '))+'</small>';
     b.onclick=()=>{$('finder').close();select(m.id)};
     box.append(b);
   }
 }
 $('find').onclick=()=>{$('machineQuery').value='';find();$('finder').showModal()};
 $('machineQuery').oninput=find;
-$('machineQuery').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&$('matches').children.length===1){e.preventDefault();$('matches').firstElementChild.click()}};
+$('machineQuery').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&$('matches').querySelectorAll('.full').length===1){e.preventDefault();$('matches').firstElementChild.click()}};
 
 function render(){
   const m=current(),gyms=[...new Set(db.list.map(x=>x.gym))];
@@ -100,26 +104,28 @@ function render(){
   $('machines').innerHTML='';showComparison();
   $('connect').hidden=sample();$('connect').disabled=sample();
   if(!m){preview(example);$('hero').replaceChildren();$('rows').replaceChildren();$('past').replaceChildren();return;}
+  prepareMachine(m);
   $('gymFilter').value=m.gym;
-  db.list.filter(x=>x.gym===m.gym).forEach(x=>{
+  pinnedFirst(db.list).filter(x=>x.gym===m.gym).forEach(x=>{
     const button=document.createElement('button');
     button.setAttribute('aria-pressed',String(m===x));
-    button.innerHTML=`<span class="badge">${esc(x.name.slice(0,2).toUpperCase())}</span><b>${esc(x.name)}<small>${esc([x.brand,x.station].filter(Boolean).join(' · '))}</small></b>`;
+    button.innerHTML=`<span class="badge" aria-hidden="true">${esc(x.name.slice(0,2).toUpperCase())}</span><b>${x.pinned?'<span class="star" aria-label="Pinned">★</span> ':''}${esc(x.name)}<small>${esc([x.brand,x.station].filter(Boolean).join(' · '))}</small></b>`;
     button.onclick=()=>select(x.id);$('machines').append(button);
     if(x===m&&window.innerWidth<831)$('machines').scrollLeft=button.offsetLeft-$('machines').offsetLeft;
   });
   $('hero').innerHTML=illustration(hasPlates(m.profile))+`
-    <div class="line"><span class="eyebrow">${esc([m.gym,m.station].filter(Boolean).join(' / '))}</span><button id="edit">Edit setup</button></div>
+    <div class="line"><span class="eyebrow">${esc([m.gym,m.station].filter(Boolean).join(' / '))}</span><div class="tools"><button id="pin" aria-label="${m.pinned?'Unpin machine':'Pin machine'}" aria-pressed="${!!m.pinned}" title="${m.pinned?'Unpin':'Pin to top'}">${m.pinned?'★':'☆'}</button><button id="edit">Edit setup</button></div></div>
     <h1>${esc(m.name)}</h1><p>${esc([m.brand,m.profile,m.plate].filter(Boolean).join(' · '))}</p>
     <div class="chips">${settings(m).map(v=>'<span>'+esc(v)+'</span>').join('')}</div>
     ${m.note?'<p class="notes">'+esc(m.note)+'</p>':''}`;
+  $('pin').onclick=()=>{m.pinned=!m.pinned;if(!persist()){m.pinned=!m.pinned;return}render();$('pin').focus({preventScroll:true});message(m.pinned?'Pinned to the top of this gym.':'Machine unpinned.')};
   $('edit').onclick=()=>editor(m);
   showRows();historyView();
 }
-function select(id){db.active=id;persist();render()}
-$('gymFilter').onchange=e=>select(db.list.find(m=>m.gym===e.target.value).id);
+function select(id){db.active=id;activateMachine(current());persist();render()}
+$('gymFilter').onchange=e=>select(pinnedFirst(db.list).find(m=>m.gym===e.target.value).id);
 $('try').onclick=()=>{demo={list:samples(),active:'example'+example,scale:'rpe'};db=demo;render()};
-$('examples').onclick=()=>{db=demo;render()};
+$('examples').onclick=()=>{if(!demo.list.length)return $('try').click();db=demo;render()};
 $('leave').onclick=()=>{db=local;render()};
 for(const b of document.querySelectorAll('.close'))b.onclick=()=>b.closest('dialog').close();
 const form=$('editForm'),f=name=>form.elements.namedItem(name);
@@ -136,34 +142,42 @@ function editor(m){
   $('editorError').textContent='';
   $('gyms').innerHTML=options([...new Set(db.list.map(x=>x.gym))]);
   $('editTitle').textContent=m?'Edit machine':'New machine';
-  $('remove').hidden=!m;
+  $('remove').hidden=$('duplicate').hidden=!m;
   f('gym').value=current()?.gym||'';
   if(m){
     for(const k of ['gym','name','station','profile','seat','back','pad','note'])f(k).value=m[k]||'';
     f('brand').value=brands.includes(m.brand)?m.brand:'Other';
     if(f('brand').value==='Other')f('custom').value=m.brand;
     f('plate').value=m.plate||plates[0];
-    f('mode').value=m.uni?'Unilateral':'Bilateral';
+    f('mode').value=m.defaultUni?'Unilateral':'Bilateral';
   }
   dependencies();$('editor').showModal();
 }
 for(const id of ['add','first'])$(id).onclick=()=>editor();
+$('duplicate').onclick=()=>{
+  editId=null;
+  $('remove').hidden=$('duplicate').hidden=true;
+  $('editTitle').textContent='Copy machine setup';
+  $('editorError').textContent='';
+  f('station').value='';f('gym').focus();f('gym').select();
+};
 form.onsubmit=e=>{
   e.preventDefault();
   const v=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]));
   if(v.brand==='Other')v.brand=v.custom;
   if(!v.gym||!v.name||!v.brand){$('editorError').textContent='Enter a gym, machine and brand.';return}
   if(!hasPlates(v.profile))v.plate='';
-  const equal=(a,b)=>a.toLowerCase()===b.toLowerCase();
+  const equal=(a,b)=>a.toLowerCase().replace(/\s+/g,' ')===b.toLowerCase().replace(/\s+/g,' ');
   v.gym=db.list.find(x=>equal(x.gym,v.gym))?.gym||v.gym;
   if(db.list.some(x=>x.id!==editId&&['gym','name','brand','station'].every(k=>equal(x[k],v[k])))){
     $('editorError').textContent='This machine already exists. Use a different station or model.';return;
   }
-  v.uni=v.mode==='Unilateral';delete v.mode;delete v.custom;
+  v.defaultUni=v.mode==='Unilateral';delete v.mode;delete v.custom;
   const m=db.list.find(x=>x.id===editId)||{id:uuid(),sessions:[]};
   if(!editId)db.list.push(m);
-  if(m.plate!==v.plate)delete m.today;
-  Object.assign(m,v);select(m.id);$('editor').close();
+  if(m.plate!==v.plate)m.draftPlates={};
+  if(!editId||v.defaultUni!==m.defaultUni)m.uni=v.defaultUni;
+  Object.assign(m,v);db.active=m.id;persist();render();$('editor').close();
 };
 $('remove').onclick=()=>{
   if(!confirm('Delete this machine, its drafts and its local session history?'))return;
@@ -178,18 +192,22 @@ const draft=m=>{
 function showRows(){
   const m=current(),rows=draft(m),scale=db.scale,uni=m.uni;
   const prev=m.sessions.find(s=>s.uni===uni);
+  $('lastMemo').hidden=!prev?.memo;
+  $('lastMemo').textContent=prev?.memo?'Last time · '+prev.memo:'';
+  $('memo').value=m.draftNotes[uni]||'';
+  $('memoBox').open=!!$('memo').value;
   $('last').hidden=!prev;
   $('lastDate').textContent=prev?'Last session · '+fmt(prev.date):'';
   $('repeat').onclick=()=>{
     m.drafts[uni]=repeatRows(rows,prev);
-    persist();showRows();message('Filled empty kg and rep fields. Effort stayed unchanged.');
+    persist();showRows();message('Filled blank kg and reps.');
   };
   press('one',uni);press('both',!uni);press('rpe',scale==='rpe');press('rir',scale==='rir');
   $('hint').textContent=scale==='rpe'?'Effort from 6 to 10, in half steps':'Reps left, including 0';
   $('logError').textContent='';
   $('effort').textContent=scale.toUpperCase();$('copy').hidden=!uni;
   $('plus').textContent=uni?'＋ Add pair':'＋ Add set';
-  $('today').hidden=!hasPlates(m.profile);$('sessionPlate').value=m.today||m.plate;
+  $('today').hidden=!hasPlates(m.profile);$('sessionPlate').value=m.draftPlates[uni]||m.plate;
   $('rows').replaceChildren();
   const stride=uni?2:1;
   for(let i=0;i<rows.length;i+=stride){
@@ -226,34 +244,45 @@ function showRows(){
     $('rows').append(group);
   }
 }
-$('sessionPlate').onchange=e=>{current().today=e.target.value;persist()};
+$('sessionPlate').onchange=e=>{
+  const m=current();
+  if(e.target.value===m.plate)delete m.draftPlates[m.uni];
+  else m.draftPlates[m.uni]=e.target.value;
+  persist();
+};
+$('memo').oninput=e=>{const m=current();m.draftNotes[m.uni]=e.target.value;persist()};
 for(const k of ['rpe','rir'])$(k).onclick=()=>{db.scale=k;persist();showRows()};
-for(const id of ['both','one'])$(id).onclick=()=>{current().uni=id==='one';persist();showRows();historyView();showComparison()};
+for(const id of ['both','one'])$(id).onclick=()=>{switchMode(current(),id==='one');persist();showRows();historyView();showComparison()};
 $('plus').onclick=()=>{
   const m=current(),rows=draft(m);
   rows.push(...emptyRows(m.uni,rows.length/(m.uni?2:1)+1));persist();showRows();
 };
-$('copy').onclick=()=>{
-  const rows=draft(current());
-  for(let i=0;i<rows.length;i+=2)for(const k of ['kg','reps','rpe','rir']){
-    if(rows[i+1][k]==='')rows[i+1][k]=rows[i][k];
-  }
-  persist();showRows();message('Filled blank right-side values.');
+for(const [id,side] of [['fromLeft','L'],['fromRight','R']])$(id).onclick=()=>{
+  if(!copyAcross(draft(current()),side))return message('No blank kg or reps to fill from that side.');
+  if(persist())message('Filled blank '+(side==='L'?'right':'left')+' kg and reps.');
+  showRows();$(id).focus({preventScroll:true});
 };
 $('logger').onsubmit=e=>{
   e.preventDefault();
   const m=current();
-  let rows;
-  try{rows=validate(draft(m))}catch(err){$('logError').textContent=err.message;return}
-  m.sessions.unshift({id:uuid(),date:new Date().toISOString(),uni:m.uni,rows,plate:m.today||m.plate,setup:settings(m),note:m.note});
-  delete m.drafts[m.uni];delete m.today;
-  if(persist())message(sample()?'Sample saved for this visit.':'Session saved on this device.');
+  let session;
+  try{session=makeSession(m,draft(m),uuid(),new Date().toISOString())}
+  catch(err){$('logError').textContent=err.message;return}
+  session.setup=settings(m);
+  const uni=m.uni,backup=[m.drafts[uni],m.draftNotes[uni],m.draftPlates[uni]];
+  m.sessions.unshift(session);
+  delete m.drafts[uni];delete m.draftNotes[uni];delete m.draftPlates[uni];
+  if(!persist()){
+    m.sessions.shift();[m.drafts[uni],m.draftNotes[uni],m.draftPlates[uni]]=backup;return;
+  }
+  message(sample()?'Sample saved for this visit.':'Session saved on this device.');
   render();
 };
 function correctSession(m,s){
   const original=s.rows;
   const inputs=[];
   $('changeName').textContent=m.name+' · '+new Date(s.date).toLocaleString();
+  $('changeMemo').value=s.memo||'';
   $('changeError').textContent='';
   $('changeRows').replaceChildren();
   $('changePlateLabel').hidden=!s.plate;
@@ -281,9 +310,10 @@ function correctSession(m,s){
     e.preventDefault();
     let rows;
     try{rows=validate(inputs.map(read=>read()))}catch(err){$('changeError').textContent=err.message;return}
-    const oldPlate=s.plate;
+    const oldPlate=s.plate,oldMemo=s.memo;
+    s.memo=$('changeMemo').value.trim();
     s.rows=rows;if(s.plate)s.plate=$('changePlate').value;
-    if(!persist()){s.rows=original;s.plate=oldPlate;return}
+    if(!persist()){s.rows=original;s.plate=oldPlate;s.memo=oldMemo;return}
     $('correct').close();render();openRecord(m.sessions.indexOf(s));message('Local session updated.');
   };
   $('correct').showModal();
@@ -293,6 +323,13 @@ function openRecord(i){
   if(!d)return;
   d.open=true;d.scrollIntoView({block:'nearest'});d.querySelector('summary').focus({preventScroll:true});
 }
+function comparison(s,latest=false){
+  const t=matchedReps(s);
+  if(!t)return '';
+  const caption=t.matched? 'Same load · '+t.matched+' matched '+(t.matched===1?'pair':'pairs'):'No same-load pairs';
+  return `<div class="balance"><div><b>${latest?'Latest · ':''}${caption}</b>${t.skipped?'<small>'+t.skipped+' skipped (missing side or different load)</small>':''}</div>
+    ${t.matched?'<span class="L">L '+t.left+' reps</span><span class="R">R '+t.right+' reps</span>':''}</div>`;
+}
 function historyView(){
   const m=current(),list=m.sessions.filter(s=>s.uni===m.uni),sides=m.uni?['L','R']:[''];
   const best=r=>r?esc(r.kg)+' kg × '+esc(r.reps):'—';
@@ -301,23 +338,29 @@ function historyView(){
   const unit=metric==='load'?'kg':'reps';
   $('past').innerHTML=`<div class="line"><h2>Machine history</h2><small>${m.sessions.length} saved</small></div>
     ${list.length?`<div class="stats">${sides.map(side=>'<div><small>'+({L:'Left · ',R:'Right · '}[side]||'')+'Heaviest set</small><strong>'+best(record(list,side))+'</strong></div>').join('')}</div>
-    <div class="line chartTop"><div class="seg"><button id="load" aria-pressed="${metric==='load'}">Peak kg</button><button id="reps" aria-pressed="${metric==='reps'}">Total reps</button></div>
+    ${comparison(list[0],true)}<div class="line chartTop"><div class="seg"><button id="load" aria-pressed="${metric==='load'}">Peak kg</button><button id="reps" aria-pressed="${metric==='reps'}">Total reps</button></div>
     ${m.uni?'<small class="legend"><i></i> Left <i></i> Right</small>':'<small>Bilateral</small>'}</div>
     <div class="graph">${series.map(d=>`<button class="point" data-i="${m.sessions.indexOf(d.session)}" aria-label="Open ${d.date} · ${d.values.map((v,i)=>(sides[i]||'')+' '+(v??'missing')).join(' / ')} ${unit}">
       <small>${d.values.map(v=>v??'–').join(' / ')}</small><span class="bars">${d.values.map((v,i)=>'<i class="'+sides[i]+'" style="height:'+(v==null?0:Math.max(2,80*v/max))+'px"></i>').join('')}</span><small>${d.date}</small></button>`).join('')}</div>
     <small class="caption">Select a date to see the sets. ${m.uni?'A dash means that side was skipped.':''}</small>`:'<p>Save a '+(m.uni?'unilateral':'bilateral')+' set to start your comparison.</p>'}
     ${m.sessions.map((s,i)=>`<details><summary>${fmt(s.date)} · ${s.uni?'Unilateral':'Bilateral'} <span>${s.rows.length} ${s.rows.length===1?'row':'rows'}</span></summary>
     <small>${esc(new Date(s.date).toLocaleString())} · ${esc([...(s.setup||[]),s.plate,s.note].filter(Boolean).join(' · '))}</small>
+    ${s.memo?'<p class="memo">'+esc(s.memo)+'</p>':''}
+    ${comparison(s)}
     ${s.rows.map(r=>'<p><b>'+esc(r.id)+'</b> &nbsp; '+best(r)+(r.rpe!=null?' · RPE '+esc(r.rpe):'')+(r.rir!=null?' · RIR '+esc(r.rir):'')+'</p>').join('')}
     ${linkMap.has(s.id)?'<p>Linked this visit · '+esc(linkMap.get(s.id).label)+'</p><small>'+esc(linkMap.get(s.id).sets.join(' / '))+'</small>':''}
     <div class="line actions"><button class="outline amend" data-i="${i}">Edit session</button>${sample()?'':'<button class="outline link" data-i="'+i+'">'+(linkMap.has(s.id)?'Unlink Hevy':'Link Hevy exercise')+'</button>'}
     <button class="text danger delete" data-i="${i}">Delete session</button></div></details>`).join('')}`;
+  const graph=$('past').querySelector('.graph');
+  if(graph)graph.scrollLeft=graph.scrollWidth;
   for(const id of ['load','reps'])if($(id))$(id).onclick=()=>{metric=id;historyView();$(id).focus({preventScroll:true})};
   for(const b of $('past').querySelectorAll('.point'))b.onclick=()=>openRecord(+b.dataset.i);
   for(const b of $('past').querySelectorAll('.amend'))b.onclick=()=>correctSession(m,m.sessions[+b.dataset.i]);
   for(const b of $('past').querySelectorAll('.delete'))b.onclick=()=>{
     if(!confirm('Remove this session from the local log?'))return;
-    const removed=m.sessions.splice(+b.dataset.i,1)[0];linkMap.delete(removed.id);persist();render();
+    const i=+b.dataset.i,removed=m.sessions.splice(i,1)[0];
+    if(!persist()){m.sessions.splice(i,0,removed);return}
+    linkMap.delete(removed.id);render();
   };
   for(const b of $('past').querySelectorAll('.link'))b.onclick=()=>{
     const s=m.sessions[+b.dataset.i];
@@ -325,7 +368,11 @@ function historyView(){
     account(s.id);
   };
 }
-$('privacy').onclick=()=>$('data').showModal();
+$('privacy').onclick=()=>{
+  $('sampleInfo').hidden=!sample();
+  $('clear').hidden=$('export').hidden=sample();
+  $('data').showModal();
+};
 $('export').onclick=()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(local,null,2)],{type:'application/json'}));a.download='machine-memory.json';a.click();
@@ -333,7 +380,9 @@ $('export').onclick=()=>{
 };
 $('clear').onclick=()=>{
   if(confirm('Permanently erase this browser’s local log, including all machines and drafts?')){
-    local=blank();db=local;linkMap.clear();previews.clear();persist();$('data').close();render();
+    try{localStorage.removeItem(key)}
+    catch{alert('Could not clear this browser’s log. Check site storage access.');return}
+    local=blank();db=local;linkMap.clear();previews.clear();$('data').close();render();
   }
 };
 async function api(path,data){
@@ -394,7 +443,13 @@ async function account(target,reconfigure=false){
       const filtered=filterWorkouts(loaded.workouts,search.value);
       root.replaceChildren();nav.replaceChildren();
       summary.textContent='Page '+page+' of '+Math.max(1,loaded.pages)+' · '+filtered.length+' workouts';
-      if(!filtered.length)root.textContent=search.value.trim()?'No matches on this page. Try another page or clear the search.':'No workouts found.';
+      if(!filtered.length){
+        root.textContent=search.value.trim()?'No matches on this page. ':'No workouts found.';
+        if(search.value.trim()){
+          const reset=document.createElement('button');reset.textContent='Clear search';reset.className='text';
+          reset.onclick=()=>{search.value='';display();search.focus()};root.append(reset);
+        }
+      }
       for(const w of filtered){
         const d=document.createElement('details');
         const date=new Date(w.date).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -404,7 +459,7 @@ async function account(target,reconfigure=false){
           const block=document.createElement('div');block.className='exercise';
           const label=[ex.title,w.title,date].filter(Boolean).join(' · ');
           const sets=ex.sets.map(describeSet).filter(Boolean);
-          block.innerHTML='<b>'+esc(ex.title||'Exercise')+'</b><small>'+esc(sets.join(' / ')||'No weight, rep or RPE values')+'</small>';
+          block.innerHTML='<b>'+esc(ex.title||'Exercise')+'</b><small>'+esc(sets.join(' / ')||'No supported set details')+'</small>';
           if(m&&sets.length){
             const btn=document.createElement('button');btn.className='outline';
             btn.disabled=!!session&&[...linkMap.values()].some(l=>l.key===ex.key);
@@ -445,6 +500,7 @@ async function account(target,reconfigure=false){
 }
 $('hevy').onclose=()=>box.replaceChildren();
 $('connect').onclick=()=>account();
+if(current())activateMachine(current());
 render();
 const auth=new URLSearchParams(location.search).get('auth');
 if(auth){
