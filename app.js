@@ -1,3 +1,4 @@
+import {createHistory} from './hevy-view.mjs';
 import {showDashboard,clearDashboard} from './dashboard-view.mjs';
 import {matchingSession,nextTarget} from './targets.mjs';
 import {resultText,showTarget} from './target-view.mjs';
@@ -12,7 +13,8 @@ const key='machine-memory-v1';
 const blank=()=>({list:[],active:null,scale:'rpe'});
 let local=JSON.parse(localStorage.getItem(key)||'null')||blank();
 let demo={list:samples(),active:'example0',scale:'rpe'}, db=local, timer, editId;
-let dashboardOpen=false;
+let dashboardOpen=false,historyOpen=false;
+const hevyHistory=createHistory((page,signal)=>api('workouts?page='+page,undefined,signal));
 const dashboardView={days:28,idle:14,metric:'load'};
 const sample=()=>db===demo;
 const current=()=>db.list.find(m=>m.id===db.active);
@@ -41,10 +43,10 @@ function persist(){
 }
 const settings=m=>[[m.seat,'Seat'],[m.back,'Backrest'],[m.pad,'Pad']].filter(x=>x[0]).map(([n,k])=>k+' '+n);
 function illustration(plate){
-  return `<svg viewBox="0 0 245 200" aria-hidden="true" fill="none" stroke="#8ba699" stroke-width="1.3">
+  return `<svg viewBox="0 0 245 200" aria-hidden="true" fill="none" stroke="#627997" stroke-width="1.3">
   <g transform="rotate(-15 130 100)" opacity=".52">${plate?
-  [103,127,151].map((x,i)=>`<g transform="translate(${x} 108)"><ellipse rx="54" ry="84" fill="#213e33"/><ellipse rx="45" ry="71"/><ellipse rx="19" ry="30"/><ellipse rx="8" ry="13" stroke="#cdf877" stroke-width="3"/></g>`).join(''):
-  '<path d="M83 -30V200 M95 -30V200 M165 -30V200 M177 -30V200"/>'+Array.from({length:8},(_,i)=>`<g transform="translate(0 ${i*23+14})"><rect x="52" width="155" height="19" rx="5" fill="#213e33"/><circle cx="129" cy="9" r="4" fill="${i===3?'#cdf877':'none'}"/>${i===3?'<path stroke="#cdf877" stroke-width="6" stroke-linecap="round" d="M129 9l-15 8h-25"/>':''}</g>`).join('')}
+  [103,127,151].map((x,i)=>`<g transform="translate(${x} 108)"><ellipse rx="54" ry="84" fill="#20252e"/><ellipse rx="45" ry="71"/><ellipse rx="19" ry="30"/><ellipse rx="8" ry="13" stroke="#2a9eff" stroke-width="3"/></g>`).join(''):
+  '<path d="M83 -30V200 M95 -30V200 M165 -30V200 M177 -30V200"/>'+Array.from({length:8},(_,i)=>`<g transform="translate(0 ${i*23+14})"><rect x="52" width="155" height="19" rx="5" fill="#20252e"/><circle cx="129" cy="9" r="4" fill="${i===3?'#2a9eff':'none'}"/>${i===3?'<path stroke="#2a9eff" stroke-width="6" stroke-linecap="round" d="M129 9l-15 8h-25"/>':''}</g>`).join('')}
 </g></svg>`;
 }
 let metric='load',example=0;
@@ -56,8 +58,8 @@ function preview(index){
   $('previewData').innerHTML=`<div class="blueprint">
     <svg viewBox="0 0 176 190" fill="none" aria-hidden="true">
       <defs>
-        <linearGradient id="rail"><stop stop-color="#55756a"/><stop offset=".42" stop-color="#bee1cf"/><stop offset="1" stop-color="#35584a"/></linearGradient>
-        <linearGradient id="slab" x2=".2" y2="1"><stop stop-color="#607f74"/><stop offset=".22" stop-color="#354e45"/><stop offset="1" stop-color="#243d34"/></linearGradient>
+        <linearGradient id="rail"><stop stop-color="#60758d"/><stop offset=".42" stop-color="#d6e3f1"/><stop offset="1" stop-color="#354759"/></linearGradient>
+        <linearGradient id="slab" x2=".2" y2="1"><stop stop-color="#667d98"/><stop offset=".22" stop-color="#35475e"/><stop offset="1" stop-color="#253444"/></linearGradient>
       </defs>
       <g transform="translate(14 5) skewY(-6)">
       <rect x="25" width="9" height="185" rx="3" fill="url(#rail)"/><rect x="114" width="9" height="185" rx="3" fill="url(#rail)"/>
@@ -65,13 +67,13 @@ function preview(index){
       ${Array.from({length:9},(_,i)=>{
         const active=i===(index===0?5:4);
         return `<g transform="translate(0 ${27+17*i})">
-          <path fill="#537065" d="M5 1l10-6h130l-10 6z"/>
-          <path fill="#142a22" d="M135 1l10-6v14l-10 6z"/>
-          <rect x="3" width="133" height="15" rx="3" stroke="${active?'#cdf877':'#6d8d7e'}" stroke-width=".6" fill="url(#slab)"/>
-          <text x="15" y="11" font-weight="600" font-size="9" fill="${active?'#cdf877':'#d6e3da'}">${(i+1)*5}</text>
-          <circle cx="70" cy="7.5" r="4" fill="#102019" stroke="#759687"/>
+          <path fill="#586e87" d="M5 1l10-6h130l-10 6z"/>
+          <path fill="#142232" d="M135 1l10-6v14l-10 6z"/>
+          <rect x="3" width="133" height="15" rx="3" stroke="${active?'#2a9eff':'#72879b'}" stroke-width=".6" fill="url(#slab)"/>
+          <text x="15" y="11" font-weight="600" font-size="9" fill="${active?'#2a9eff':'#dde8fb'}">${(i+1)*5}</text>
+          <circle cx="70" cy="7.5" r="4" fill="#101720" stroke="#8596ad"/>
           </g>`;
-      }).join('')}<g transform="translate(0 ${27+17*(index===0?5:4)})"><path d="M70 7l-21 10" stroke="#ccff7b" stroke-width="4"/><circle cx="48" cy="18" r="8" fill="#95c648"/><circle cx="45" cy="19" r="7" fill="#d8ff89"/></g></g>
+      }).join('')}<g transform="translate(0 ${27+17*(index===0?5:4)})"><path d="M70 7l-21 10" stroke="#229eff" stroke-width="4"/><circle cx="48" cy="18" r="8" fill="#0075d5"/><circle cx="45" cy="19" r="7" fill="#65baff"/></g></g>
     </svg>
     <dl>${settings(m).map(s=>`<div><dt>${s.split(' ')[0]}</dt><dd>${s.split(' ')[1]}</dd></div>`).join('')}</dl></div>
     <div class="sampleSets">${last.rows.slice(0,2).map(r=>`<div><small>${r.id==='L1'?'Left':'Right'} · Last time</small><strong>${r.kg} kg × ${r.reps}</strong></div>`).join('')}</div>`;
@@ -99,6 +101,7 @@ $('machineQuery').oninput=find;
 $('machineQuery').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&$('matches').querySelectorAll('.full').length===1){e.preventDefault();$('matches').firstElementChild.click()}};
 
 function render(historyPlate,overview=false){
+  if(historyOpen){hevyHistory.close();historyOpen=false}
   const m=current(),gyms=[...new Set(db.list.map(x=>x.gym))];
   $('sidebar').hidden=!m;
   document.querySelector('main').classList.toggle('empty',!m);
@@ -495,18 +498,46 @@ $('clear').onclick=()=>{
   if(confirm('Permanently erase this browser’s local log, including all machines and drafts?')){
     try{localStorage.removeItem(key)}
     catch{alert('Could not clear this browser’s log. Check site storage access.');return}
-    local=blank();db=local;delete dashboardView.setup;linkMap.clear();previews.clear();$('data').close();render();
+    hevyHistory.close(true);local=blank();db=local;delete dashboardView.setup;linkMap.clear();previews.clear();$('data').close();render();
   }
 };
-async function api(path,data){
-  const r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'X-Machine-Memory':'1','Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
+function openHistory(){
+  if($('hevy').open)$('hevy').close();
+  if(dashboardOpen)clearDashboard();
+  historyOpen=true;
+  for(const id of ['sidebar','live','welcome','dashboard'])$(id).hidden=true;
+  document.querySelector('main').classList.add('empty');
+  $('backToLocal').textContent=dashboardOpen?'‹ Local dashboard':current()?'‹ Machine log':'‹ Machine Memory';
+  hevyHistory.open(db.list,sample());
+}
+async function requestHistory(){
+  if(sample())return openHistory();
+  try{
+    const state=await status();
+    if(sample())return;
+    if(state.connected)openHistory();
+    else account();
+  }catch(e){message(e.message)}
+}
+$('historyNav').onclick=$('historyWelcome').onclick=requestHistory;
+$('backToLocal').onclick=()=>{render(undefined,dashboardOpen);window.scrollTo(0,0)};
+
+async function api(path,data,signal){
+  const r=await fetch('/api/'+path,{signal,method:data?'POST':'GET',headers:{'X-Machine-Memory':'1','Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});
   const json=await r.json();
-  if(!r.ok){if(r.status===401)dropLinks();throw Error(json.error||'Hevy request failed.')}
+  if(!r.ok){if(r.status===401&&!signal?.aborted)dropLinks();throw Error(json.error||'Hevy request failed.')}
   return json;
 }
 function dropLinks(){
+  if(!sample()){
+    hevyHistory.close(true);
+    if(historyOpen){
+      historyOpen=false;render(undefined,dashboardOpen);
+      message('Your Hevy session ended. Reconnect to view history.');
+    }
+  }
   linkMap.clear();previews.clear();showComparison();$('connect').textContent='Connect Hevy';$('connect').title='';
-  if(current()&&!dashboardOpen)historyView($('historyPlate')?.value);
+  if(current()&&!dashboardOpen&&!historyOpen)historyView($('historyPlate')?.value);
 }
 const box=$('account');
 async function status(){
@@ -515,7 +546,7 @@ async function status(){
   else dropLinks();
   return s;
 }
-async function account(target,reconfigure=false){
+async function account(target,reconfigure=false,reason=''){
   const dlg=$('hevy');
   if(!dlg.open)dlg.showModal();
   box.textContent='Checking Hevy…';
@@ -524,12 +555,13 @@ async function account(target,reconfigure=false){
     if(!dlg.open)return;
     if(!s.connected){
       if(reconfigure)s.configured=false;
-      box.innerHTML=`<p>Connect to read recent workouts and match an exercise to a saved session. Your Hevy log stays unchanged.</p>
+      box.innerHTML=`<p>Open your gym dashboard with read-only access to Hevy. You can also compare a workout with a local machine. Your Hevy log stays unchanged.</p>
       <p class="small">The local server keeps credentials in memory for up to eight hours. Previews and matches clear on page reload. Only your browser, this local server and Hevy handle the connection.</p>
       <form id="authorize" autocomplete="off">
       ${s.configured?'':'<p>Register Machine Memory under <a href="https://developers.hevy.com/apps" target="_blank" rel="noopener noreferrer">Hevy OAuth apps</a>. Select <b>read-workout</b> and use this exact redirect URI.</p><code>'+esc(s.callback)+'</code><label>Client ID<input id="client" required autocomplete="off"></label><label>Client secret<input id="secret" type="password" required autocomplete="new-password"></label>'}
       <p role="alert" id="authErr"></p><button class="primary full">Continue to Hevy</button></form>${s.configured?'<button class="text full" id="replaceKeys">Change OAuth credentials</button>':''}`;
-      if($('replaceKeys'))$('replaceKeys').onclick=()=>account(target,true);
+      $('authErr').textContent=reason;
+      if($('replaceKeys'))$('replaceKeys').onclick=()=>account(target,true,reason);
       $('authorize').onsubmit=async e=>{
         e.preventDefault();
         const body=s.configured?{}:{id:$('client').value,secret:$('secret').value};
@@ -538,13 +570,15 @@ async function account(target,reconfigure=false){
       };
       return;
     }
-    const m=dashboardOpen?null:current(), session=m?.sessions.find(x=>x.id===target);
+    const m=dashboardOpen||historyOpen?null:current(), session=m?.sessions.find(x=>x.id===target);
     const forMachine=m && !session;
     box.innerHTML=`<div class="line"><b>${esc(s.name||'Hevy')} · Read only</b><button class="text" id="disconnect">Disconnect</button></div>
-    <p>${session?'Choose an exercise to link to '+esc(m.name)+' · '+esc(new Date(session.date).toLocaleString())+'.':forMachine?'Compare an exercise with '+esc(m.name)+' at '+esc(m.gym)+'.':dashboardOpen?'Choose a workout to inspect its sets. Open a machine log to compare exercises.':'Choose a workout to inspect its sets. Add a machine to compare exercises.'} Hevy data stays here for this visit.</p>
+    ${!session&&!historyOpen?'<button class="primary full" id="openHistory">View Hevy dashboard</button>':''}
+    <p>${session?'Choose an exercise to link to '+esc(m.name)+' · '+esc(new Date(session.date).toLocaleString())+'.':forMachine?'Compare an exercise with '+esc(m.name)+' at '+esc(m.gym)+'.':dashboardOpen||historyOpen?'Choose a workout to inspect its sets. Open a machine log to compare exercises.':'Choose a workout to inspect its sets. Add a machine to compare exercises.'} Hevy data stays here for this visit.</p>
     <label for="query">Search this page</label><input type="search" id="query" autocomplete="off" placeholder="Exercise or workout name">
     <div class="line results"><small role="status" id="total"></small><button class="text" id="reload">Refresh workouts</button></div>
     <div id="workouts"></div><div class="line" id="pages"></div>`;
+    if($('openHistory'))$('openHistory').onclick=openHistory;
     $('disconnect').onclick=async()=>{
       try{await api('disconnect',{});dropLinks();box.replaceChildren();dlg.close();message('Disconnected. You can also revoke access in Hevy.')}
       catch(e){$('total').textContent=e.message}
@@ -618,6 +652,20 @@ render();
 const auth=new URLSearchParams(location.search).get('auth');
 if(auth){
   history.replaceState(null,'','/');
-  if(auth==='connected')account();
-  else message(({invalid:'Sign-in expired. Please try again.',cancelled:'Connection cancelled.',failed:'Sign-in failed. Check the app credentials and callback.'})[auth]||'Retry sign-in.');
+  if(auth==='connected')requestHistory();
+  else if(auth==='cancelled')message('Connection cancelled.');
+  else{
+    const reasons={
+      invalid:'Sign-in expired. Start again in this browser tab.',
+      expired:'Hevy declined this one-time authorization code. Start a fresh sign-in.',
+      credentials:'Hevy rejected the client credentials. Check the client ID and current secret for this app.',
+      rejected:'Hevy declined the token request. Check the app registration and try again.',
+      busy:'Hevy is rate limiting requests. Wait a minute before trying again.',
+      unavailable:'Hevy is temporarily unavailable. Please try again later.',
+      response:'Hevy returned an incomplete sign-in response. Please reconnect.',
+      network:'The local server could not reach Hevy during sign-in. Check your connection and retry.'
+    };
+    const reason=Object.hasOwn(reasons,auth)?reasons[auth]:'Hevy sign-in could not finish. Check your client credentials and try again.';
+    account(undefined,auth==='credentials',reason);
+  }
 }else status().catch(()=>message('Hevy connection unavailable.'));

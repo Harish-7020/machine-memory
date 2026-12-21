@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#192421">
+<meta name="theme-color" content="#161618">
 <title>Machine Memory · Remember every gym</title>
 <link rel="icon" href="/mark.svg"><link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/dashboard.css"><script type="module" src="/app.js"></script>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/dashboard.css"><link rel="stylesheet" href="/hevy.css"><script type="module" src="/app.js"></script>
 </head>
 <body>
 <header><div class="bar"><img src="/mark.svg" width="36" height="36" alt=""><strong>Machine Memory</strong>
@@ -19,17 +19,73 @@
   <button id="showLog" aria-controls="live" aria-pressed="true">Machine log</button>
   <button id="showGym" aria-controls="dashboard" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 14h12M3 10V7m5 3V2m5 8V5"/></svg>Gym dashboard</button>
 </div>
+<button class="outline full" id="historyNav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7M12 7v5l4 2"/></svg>Hevy history</button>
 <nav id="machines" aria-label="Machines"></nav>
 
 <button class="text full" id="examples">Explore sample machines</button>
 </aside>
 <div class="workspace">
+<section id="history" aria-labelledby="historyTitle" hidden>
+  <div class="line historyHead">
+    <button id="backToLocal" class="text">‹ Machine Memory</button>
+    <span class="readOnly" id="historySource">Hevy · Read only</span>
+  </div>
+  <div class="line historyTop">
+    <h1 id="historyTitle">Gym dashboard</h1>
+    <div class="seg" role="group" aria-label="Hevy history period" id="historyRanges">
+      <button value="7">7 days</button><button value="28">4 weeks</button>
+      <button value="84">12 weeks</button><button value="0">All loaded</button>
+    </div>
+  </div>
+  <div class="line historyControls">
+    <select id="historyGym" aria-label="Filter Hevy workouts by gym"></select>
+    <button id="refreshHistory" class="outline">Refresh</button>
+    <button id="moreHistory" class="outline">Load older</button>
+    <button id="stopHistory" class="outline" hidden>Stop</button>
+  </div>
+  <div id="historyStatus" role="status"></div>
+  <div id="historyError" role="alert"></div>
+  <div id="historyBody" hidden>
+    <div class="line historyDates" id="historyDates"></div>
+    <div id="historyTotals" aria-live="polite"></div>
+    <div id="historyBlank" class="panel" hidden></div>
+    <div id="historyInsights">
+      <div class="panel" id="activity">
+        <div class="line">
+          <h2>Activity</h2>
+          <div class="seg" role="group" id="activityMode" aria-label="Activity metric">
+            <button value="workouts">Workouts</button><button value="sets">Sets</button><button value="volume">Volume</button>
+          </div>
+        </div>
+        <div id="activityChart" aria-label="Activity by date" role="group"></div>
+        <small id="activityLegend"></small>
+      </div>
+      <div class="historyGrid">
+        <section class="panel">
+          <div class="line"><h2>Workouts</h2><small id="workoutCount"></small></div>
+          <input type="search" id="workoutFilter" autocomplete="off" placeholder="Search workouts or exercises" aria-label="Search loaded workouts">
+          <div id="historyList"></div>
+        </section>
+        <section class="panel">
+          <div class="line"><h2>Top exercises</h2><small id="exerciseCount"></small></div>
+          <div id="exerciseList"></div>
+        </section>
+      </div>
+    </div>
+    <p class="historyFoot">Sets include warm-ups. Volume adds kg × reps before rounding, so it can differ from the sum of rounded workout totals. Time and distance stay in workout details. Open a workout to group it by gym for this visit. Machine settings and sides stay in your local log.</p>
+  </div>
+</section>
+<dialog id="historyDetail" aria-labelledby="historyDetailTitle">
+  <div class="line"><h2 id="historyDetailTitle"></h2><button class="close" aria-label="Close details">×</button></div>
+  <div id="historyContent"></div>
+</dialog>
 <section id="welcome" hidden>
 <div class="pitch">
 <div class="eyebrow">Your equipment log</div>
 <h1>Remember<br>every gym<span>.</span></h1>
 <p>Keep the seat position, weight and reps for each machine. Pick up where you left off, even when you switch gyms.</p>
-<button class="primary" id="first">＋ Add machine</button>
+<button id="historyWelcome" class="primary">View Hevy dashboard</button>
+<button class="outline" id="first">＋ Add machine</button>
 <button id="try">Try sample data <span aria-hidden="true">→</span></button>
 </div>
 <div class="preview">
@@ -163,7 +219,7 @@
 <p id="changeError" role="alert"></p>
 <button class="primary full">Save changes</button>
 </form></dialog>
-<footer>Saved in this browser · Independent companion for Hevy <button id="privacy" class="text">Data &amp; privacy</button></footer>
+<footer>Independent companion for Hevy · Local log on this device <button id="privacy" class="text">Data &amp; privacy</button></footer>
 <dialog id="editor"><form id="editForm">
 <div class="line"><h2 id="editTitle">New machine</h2><button type="button" class="close" aria-label="Close">×</button></div>
 <div class="fields">
@@ -187,7 +243,7 @@
 <dialog id="hevy"><div class="line"><h2>Hevy connection</h2><button class="close" aria-label="Close">×</button></div><div id="account"></div></dialog>
 <dialog id="data"><div class="line"><h2>Your data</h2><button class="close" aria-label="Close">×</button></div>
 <p>This single-user build keeps your manually entered machines, drafts, notes and sessions in this browser on this device. Anyone using this browser profile can view them. Clearing site data removes them.</p>
-<p>Workout previews and comparisons from Hevy disappear on reload. They are excluded from your local data export. Disconnect to clear them. Revoke access in Hevy under Apps and AI plugins. This app never writes to Hevy.</p>
+<p>The Hevy dashboard, gym labels, workout previews and comparisons disappear on reload. They are excluded from your local data export. Disconnect to clear them. Revoke access in Hevy under Apps and AI plugins. This app never writes to Hevy.</p>
 <p id="sampleInfo" hidden><strong>Sample mode</strong> uses temporary examples. Exit the sample to export or clear your own log.</p>
 <button id="export" class="primary full">Export local log as JSON</button>
 <button id="clear" class="text danger full">Clear my local log</button></dialog>

@@ -1,49 +1,49 @@
 /* Gym overview shares the logger's shell and gym picker. */
-#viewSwitch{display:grid;grid-template-columns:0.9fr 1.25fr;gap:3px;border:1px solid #d4dfd6;background:#e5eae4;margin:0 0 13px}
+#viewSwitch{display:grid;grid-template-columns:0.9fr 1.25fr;gap:3px;border:1px solid var(--edge);background:var(--control);margin:0 0 13px}
 #viewSwitch button{font-size:13px;min-height:38px;padding:6px 3px;display:flex;align-items:center;justify-content:center;gap:5px}
-#viewSwitch button[aria-pressed=true]{background:#203f32;color:white;box-shadow:none}
+#viewSwitch button[aria-pressed=true]{background:#49494c;color:white;box-shadow:none}
 #viewSwitch button[aria-pressed=true] svg{color:var(--accent)}
 #dashboard{min-width:0;overflow-wrap:anywhere}
-.gymHero{background:radial-gradient(ellipse at 100% 0,#345d46 0%,transparent 62%),#162b23;color:white;border-radius:20px;padding:24px 26px}
+.gymHero{background:var(--card);border:1px solid var(--edge);color:white;border-radius:12px;padding:24px 26px}
 .gymTop{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .gymTop>div:first-child{min-width:0}
-#gymName{font-size:clamp(30px,4vw,42px);margin:5px 0 0;letter-spacing:-.045em}
-#gymRanges{background:#10221dbd;gap:3px}
-#gymRanges button{color:#e3ede6;font-size:13px;font-weight:550;min-height:36px;padding:6px 12px}
-#gymRanges button[aria-pressed=true]{background:var(--accent);color:#16271d;font-weight:700}
-#gymPeriod{display:flex;flex-wrap:wrap;gap:2px 14px;color:#c5d7ce;font-size:14px;margin:8px 0 20px}
+#gymName{font-size:clamp(27px,3vw,34px);margin:5px 0 0;letter-spacing:-.045em}
+#gymRanges{background:var(--control);gap:3px}
+#gymRanges button{color:#d1d1d6;font-size:13px;font-weight:550;min-height:36px;padding:6px 12px}
+#gymRanges button[aria-pressed=true]{background:#49494c;color:white;font-weight:700}
+#gymPeriod{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--muted);font-size:14px;margin:8px 0 20px}
 #gymMetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #ffffff32;padding-top:18px}
-.gymMetric{padding:0 20px;border-left:1px solid #ffffff32;color:#e7efe8;font-size:14px;font-weight:500}
+.gymMetric{padding:0 20px;border-left:1px solid #ffffff32;color:#d1d1d6;font-size:14px;font-weight:500}
 .gymMetric:first-child{padding-left:0;border:0}
 .gymMetric:last-child{padding-right:0}
-.gymMetric small{font-size:13px;color:#bfd0c6}
+.gymMetric small{font-size:13px;color:var(--muted)}
 .gymNumber{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:3px 0 1px}
 .gymNumber strong{font-size:35px;line-height:1.15;color:white;letter-spacing:-.04em}
-.gymDelta{background:#ffffff12;color:var(--accent);font-size:13px;font-weight:650;line-height:1.5;padding:1px 7px;border-radius:6px}
-.gymDelta.lower{color:#e7efe8}
+.gymDelta{background:#103827;color:#53d990;font-size:13px;font-weight:650;line-height:1.5;padding:1px 7px;border-radius:6px}
+.gymDelta.lower{background:var(--control);color:var(--muted)}
 .gymColumns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 #dashboard .panel{min-width:0;padding:20px 22px;margin-top:14px}
 #dashboard h2{font-size:20px;line-height:1.2}
 #dashboard .panel>.line:first-child{min-height:31px;margin-bottom:8px;flex-wrap:wrap}
 #dashboard small{font-size:13px}
 .gymRecordTotals{display:flex;align-items:center;gap:6px}
-.gymTrophy{color:#936017}
+.gymTrophy{color:#ffc346}
 .gymList{display:grid}
-.gymRow{display:flex;gap:10px;align-items:center;text-align:left;padding:13px 0;border-radius:0;border-top:1px solid #e5ebe5;background:transparent;font-size:15px}
+.gymRow{display:flex;gap:10px;align-items:center;text-align:left;padding:13px 0;border-radius:0;border-top:1px solid var(--edge);background:transparent;font-size:15px}
 .gymRow:first-child{border-top:0}
-.gymRow:hover,.gymPoint:hover{filter:none;background:#f6f9f3}
+.gymRow:hover,.gymPoint:hover{filter:none;background:#222225}
 .gymRow:focus-visible{border-radius:8px}
 .gymMachine{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .gymMachine b{font-weight:650;letter-spacing:-.02em}
 .gymRow small{display:block;font-weight:400}
-.gymChevron{font-size:21px;line-height:1;color:#63806d;font-weight:400}
+.gymChevron{font-size:21px;line-height:1;color:#8e8e93;font-weight:400}
 .gymCount,.gymAge,.gymRecordDate{flex:none;font-size:13px}
-.gymCount{color:var(--green)}
-.gymMeter{height:6px;margin-top:7px;border-radius:6px;background:#e7eee6;overflow:hidden}
-.gymMeter i{display:block;height:100%;border-radius:6px;background:#3e805e}
-.gymWins{display:grid;font-size:13px;margin-top:3px;line-height:1.45;font-weight:550;color:#256245}
+.gymCount{color:var(--accent)}
+.gymMeter{height:6px;margin-top:7px;border-radius:6px;background:var(--control);overflow:hidden}
+.gymMeter i{display:block;height:100%;border-radius:6px;background:var(--blue)}
+.gymWins{display:grid;font-size:13px;margin-top:3px;line-height:1.45;font-weight:550;color:#7ec4ff}
 #recordList .gymRecordDate{align-self:flex-start;padding-top:2px}
-.gymAge{border-radius:6px;font-weight:600;padding:5px 9px;background:#f6f1e4;color:#775222}
+.gymAge{border-radius:6px;font-weight:600;padding:5px 9px;background:#30291e;color:#f5c569}
 .gymMore{margin-top:4px;padding-inline:0;font-size:13px;min-height:36px}
 #dashboard .gymEmpty{font-size:14px;margin:14px 0;color:var(--muted)}
 #gymProgress{container-type:inline-size}
@@ -57,14 +57,14 @@
 .gymChange{display:flex;align-items:center;gap:8px;font-size:14px}
 .gymChange b{padding:3px 7px;border-radius:6px;font-size:13px}
 .gymChange strong{font-size:13px;font-weight:650;color:var(--muted)}
-.gymChange .positive{color:var(--green)}
+.gymChange .positive{color:var(--accent)}
 #gymTrendChart{display:flex;gap:4px;overflow-x:auto;padding:3px 2px 7px;scrollbar-width:thin}
-.gymPoint{position:relative;flex:1;min-width:max-content;display:grid;gap:6px;padding:4px 5px 6px;font-size:13px;font-weight:600;background:white}
+.gymPoint{position:relative;flex:1;min-width:max-content;display:grid;gap:6px;padding:4px 5px 6px;font-size:13px;font-weight:600;background:transparent}
 .gymPoint small{font-weight:450}
-.gymBars{height:94px;display:flex;align-items:end;justify-content:center;gap:4px;background:repeating-linear-gradient(to top,#e9eee8 0 1px,transparent 1px 33.3333%)}
-.gymBars i{width:30%;max-width:32px;border-radius:5px 5px 0 0;background:#3e805e}
-.gymBars i.L{background:#5586c2}
-.gymBars i.R{background:#d88445}
+.gymBars{height:94px;display:flex;align-items:end;justify-content:center;gap:4px;background:repeating-linear-gradient(to top,var(--edge) 0 1px,transparent 1px 33.3333%)}
+.gymBars i{width:30%;max-width:32px;border-radius:5px 5px 0 0;background:var(--blue)}
+.gymBars i.L{background:#249bff}
+.gymBars i.R{background:#ff9944}
 #gymTrendHint{display:block;margin-top:7px}
 #idleDays{width:auto;min-height:38px;font-size:14px}
 #idleList .gymList{margin-top:5px}
@@ -83,7 +83,7 @@
   .gymColumns{grid-template-columns:1fr;gap:0}
   #dashboard .panel{padding:15px 16px;margin-top:12px}
   .gymTop{display:block}
-  .gymHero{padding:17px 16px;border-radius:17px}
+  .gymHero{padding:17px 16px;border-radius:12px}
   #gymName{font-size:31px}
   #gymRanges{margin-top:13px;display:grid;grid-template-columns:repeat(3,1fr)}
   #gymRanges button{padding:4px;font-size:13px}

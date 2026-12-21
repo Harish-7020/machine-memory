@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const files = new Map([['/', 'index.html'], ['/style.css','style.css'], ['/app.js','app.js'], ['/core.mjs','core.mjs'],
+  ['/hevy-history.mjs','hevy-history.mjs'],['/hevy-view.mjs','hevy-view.mjs'],['/hevy.css','hevy.css'],
   ['/dashboard.mjs','dashboard.mjs'],['/dashboard-view.mjs','dashboard-view.mjs'],['/dashboard.css','dashboard.css'],
   ['/targets.mjs','targets.mjs'],['/target-view.mjs','target-view.mjs'], ['/mark.svg','mark.svg'],['/manifest.webmanifest','manifest.webmanifest']]);
 const types = {html:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',svg:'image/svg+xml',webmanifest:'application/manifest+json'};
@@ -17,14 +18,22 @@ export function makeServer({port=3977, request=fetch, clientId=process.env.HEVY_
     for (const [id,s] of sessions) if(s.until<Date.now()) sessions.delete(id);
   },60000).unref();
 
+  // Only short, known error categories can cross the callback redirect.
+  const grantError=reason=>Object.assign(failure(401,'Hevy authorization failed. Please reconnect.'),{reason});
   async function grant(s, fields){
     const res=await request('https://hevy.com/api/token',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
       body:new URLSearchParams({...fields,client_id:s.clientId,client_secret:s.clientSecret})
     });
-    if(!res.ok) throw failure(401,'Hevy authorization failed. Please reconnect.');
-    const t=await res.json();
-    if(!t.access_token||!t.refresh_token) throw failure(401,'Invalid Hevy response. Please reconnect.');
+    const t=await res.json().catch(()=>null);
+    if(!res.ok){
+      if(res.status===429)throw grantError('busy');
+      if(res.status>=500)throw grantError('unavailable');
+      if(t?.error==='invalid_grant')throw grantError('expired');
+      if(t?.error==='invalid_client'||res.status===401)throw grantError('credentials');
+      throw grantError('rejected');
+    }
+    if(!t?.access_token||!t.refresh_token)throw grantError('response');
     s.token={access:t.access_token,refresh:t.refresh_token,expires:Date.now()+Number(t.expires_in||3600)*1000};
     if(t.user_id) s.uid=t.user_id;
     if(t.username) s.name=t.username;
@@ -50,10 +59,10 @@ export function makeServer({port=3977, request=fetch, clientId=process.env.HEVY_
     if(res.status===429) throw failure(429,'Hevy is busy. Try again in a minute.');
     if(!res.ok) throw failure(502,'Hevy could not load your workouts.');
     const data=await res.json();
-    if(!Array.isArray(data.workouts)) throw failure(502,'Unexpected Hevy workout format.');
-    return {pages:data.page_count||1,workouts:data.workouts.map(w=>({
+    if(!Array.isArray(data?.workouts)) throw failure(502,'Unexpected Hevy workout format.');
+    return {pages:Number(data.page_count||1),workouts:data.workouts.map(w=>({
       id:w.id,title:w.title,date:w.start_time,exercises:(w.exercises||[]).map((x,i)=>({
-        title:x.title,key:w.id+'/'+i,sets:(x.sets||[]).map(set=>({kg:set.weight_kg,reps:set.reps,rpe:set.rpe,type:set.type,
+        title:String(x.title||'Exercise'),template:x.exercise_template_id,key:w.id+'/'+i,sets:(x.sets||[]).map(set=>({kg:set.weight_kg,reps:set.reps,rpe:set.rpe,type:set.type,
           meters:set.distance_meters,seconds:set.duration_seconds}))
       }))
     }))};
@@ -92,7 +101,10 @@ export function makeServer({port=3977, request=fetch, clientId=process.env.HEVY_
           await grant(s,{grant_type:'authorization_code',code});
           if(sessions.get(cookie)!==s)return go('/?auth=invalid');
           bind(s);return go('/?auth=connected');
-        }catch{return go('/?auth=failed')}
+        }catch(error){
+          const reasons=['busy','unavailable','expired','credentials','rejected','response'];
+          return go('/?auth='+(reasons.includes(error?.reason)?error.reason:'network'));
+        }
       }
       if(!path.startsWith('/api/')||req.headers['x-machine-memory']!=='1')return json(404,{error:'Unknown route'});
       if(req.method==='GET'&&path==='/api/status'){
@@ -103,7 +115,9 @@ export function makeServer({port=3977, request=fetch, clientId=process.env.HEVY_
       if(req.method==='GET'&&path==='/api/workouts'){
         const page=Number(u.searchParams.get('page')||1);
         if(!Number.isSafeInteger(page)||page<1)return json(400,{error:'Invalid page'});
-        return json(200,await workouts(s,page));
+        const data=await workouts(s,page);
+        if(!s.token||s.until<Date.now()||sessions.get(cookie)!==s)return json(401,{error:'Session ended. Reconnect to Hevy.'});
+        return json(200,data);
       }
       if(req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return json(403,{error:'Invalid origin'});
       if(path==='/api/disconnect'){

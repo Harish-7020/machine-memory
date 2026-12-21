@@ -1,0 +1,91 @@
+/* Hevy history has its own source and controls, independent of equipment logging. */
+#historyNav{display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:12px;background:transparent;color:var(--accent)}
+#historyNav:hover{background:var(--card)}
+#historyWelcome{background:var(--blue);padding-inline:16px}
+#history{max-width:960px;margin:auto;overflow-wrap:anywhere;scroll-margin-top:88px}
+#historyTitle:focus{outline:none}
+.historyHead{margin-bottom:10px}
+#backToLocal{font-size:15px;padding-left:0}
+.readOnly{color:#91ccff;background:#10263b;font-weight:600;border-radius:20px;padding:6px 12px;line-height:1.3;font-size:13px;text-align:center}
+.historyTop,.historyControls,.historyDates,#activity>.line{flex-wrap:wrap}
+.historyTop h1{font-size:30px;line-height:1.1}
+.historyControls{justify-content:flex-start;margin-top:15px;gap:8px}
+#historyGym{width:auto;min-width:160px;max-width:50%;margin-right:auto;font-size:15px}
+#historyStatus,.historyDates,.historyFoot{font-size:14px;color:var(--muted)}
+#historyStatus{margin:10px 0 0}
+#historyError:not(:empty){margin-top:8px}
+.historyDates{margin:20px 0 9px;gap:5px 15px}
+.historyDates span:first-child{color:var(--ink);font-weight:600}
+#historyTotals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.historyStat{border-radius:12px;background:var(--card);border:1px solid var(--edge);padding:16px 20px}
+.historyStat strong,.historyStat span{display:block}
+.historyStat strong{font-size:clamp(24px,3vw,32px);line-height:1.22;letter-spacing:-.025em;margin:3px 0;font-weight:650}
+.historyStat span{font-size:13px;color:var(--muted)}
+.historyStat .increase{color:#49d890}
+#history .panel{padding:20px}
+#history h2{font-size:21px}
+#history small{font-size:13px}
+#activityChart{display:flex;align-items:end;overflow-x:auto;padding:16px 0 7px;gap:4px;scrollbar-width:thin}
+.activityCol{flex:1 0 auto;display:grid;gap:5px;text-align:center;font-size:13px;min-width:56px}
+.activityCol b{font-weight:550}
+.activityMeter{height:126px;display:flex;justify-content:center;align-items:flex-end;background:repeating-linear-gradient(to top,var(--edge) 0 1px,transparent 1px 33.333%)}
+.activityMeter i{width:48%;max-width:45px;background:var(--blue);border-radius:5px 5px 0 0}
+#activityLegend{display:block;margin-top:6px}
+.historyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+#workoutFilter{margin:14px 0 2px;font-size:15px}
+#exerciseList{margin-top:9px}
+.historyRow{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:transparent;border-radius:0;border-top:1px solid var(--edge);padding:14px 0;font-size:15px}
+.historyRow:hover{background:#222225}
+.historyRow:first-child{border:0}
+.rowLabel{flex:1;min-width:0;display:grid;gap:3px}
+.rowLabel b{font-weight:600;overflow-wrap:anywhere}
+.rowLabel small{font-weight:400}
+.rowInfo{color:var(--accent);font-size:13px;white-space:nowrap}
+.rowArrow{font-size:21px;font-weight:400;color:var(--muted)}
+.historyFoot{margin-top:16px}
+#historyDetail{overflow-wrap:anywhere}
+#historyDetail h2{font-size:21px}
+.groupForm{display:flex;align-items:end;gap:8px;margin:18px 0 6px}
+.groupForm label{flex:1;margin:0;min-width:0}
+.groupForm input{width:100%}
+.groupForm button{color:var(--accent)}
+.historyExercise h3{color:var(--accent);margin-top:22px}
+.detailSet{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--edge);font-size:15px;align-items:center}
+.detailSet b{background:var(--control);border-radius:6px;padding:3px 7px;text-align:center;min-width:30px}
+.gymDelta.lower{margin:0}
+@media(max-width:830px){
+  #historyNav{grid-column:1/-1;margin:0;min-height:36px;padding:5px}
+  #history .panel{padding:16px}
+  .historyStat{padding:14px}
+  #historyTotals,.historyGrid{gap:10px}
+}
+@media(max-width:720px){
+  .historyGrid{grid-template-columns:minmax(0,1fr);gap:0}
+  #historyTotals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #historyRanges{display:grid;grid-template-columns:repeat(4,1fr);width:100%}
+  #historyRanges button{padding-inline:3px;font-size:13px}
+  #historyGym{flex:1;min-width:110px;max-width:100%}
+  .historyHead{margin-bottom:4px}
+  .historyTop h1{font-size:26px}
+  .historyControls button{padding-inline:10px}
+  .historyStat strong{font-size:25px}
+  #historyStatus,.historyDates,.historyFoot{font-size:13px}
+  #activityChart{gap:2px}
+  .activityCol{font-size:12px;min-width:50px}
+  #activityChart small{font-size:12px}
+  .activityMeter{height:100px}
+  #workoutFilter,#historyGym{font-size:16px}
+}
+@media(max-width:425px){
+  #historyWelcome{margin-right:0}
+  #historyRanges button{font-size:12px}
+  #history .panel{padding:14px}
+  .historyStat{padding:12px}
+  .historyStat strong{font-size:22px}
+  .readOnly{font-size:12px;padding:5px 9px}
+  #backToLocal{font-size:13px}
+  .historyRow{gap:7px;font-size:14px}
+  .rowInfo{font-size:12px}
+  #activityMode{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  #activityMode button{padding-inline:4px}
+}

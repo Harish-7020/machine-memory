@@ -22,7 +22,7 @@ Open [localhost:3977](http://localhost:3977) in your browser. On Windows, double
 5. Enter RPE 8.5, switch to RIR, then enter 0. Add a **Session note** and save. Expand the entry to check both ratings. The note appears the next time you log that machine in the same mode.
 6. Under **Machine history**, compare the latest session and open a chart date. **Edit session** lets you correct local values and notes. **Exit sample** returns to your own log.
 
-## Gym dashboard
+## Local gym dashboard
 
 Choose **Try sample data** → **Gym dashboard**. The **Gym** menu switches between Riverside and Downtown. The dashboard uses saved sessions in the selected gym. Drafts and Hevy previews stay out of the totals.
 
@@ -67,13 +67,23 @@ Targets are optional, rule-based suggestions. Hevy previews and links never supp
 - **Same load** compares reps only for pairs with the same set number and weight, such as L1 and R1 at 25 kg. It shows how many pairs were skipped because a side was missing or the weights differed. The **Total reps** chart includes all logged rows for each side. A dash means the side was skipped.
 - The chart shows up to six recent sessions matching the mode, resistance profile and selected plate history. **All sessions** includes every setup on this machine.
 
+## Hevy workout dashboard
+
+Choose **View Hevy dashboard** on the welcome page or **Hevy history** beside your equipment. With no account, choose **Try sample data** and then **Hevy history** to see a practice dashboard. The preview uses synthetic sessions only.
+
+- After you authorize read-only access, the dashboard opens even if your local machine log is empty. Training days count distinct local dates. Workouts count distinct Hevy workout IDs. Sets include warm-ups, timed sets and distance sets. Volume adds recorded nonnegative kg × reps when both values are available. Volume is summed before rounding, so adding rounded workout cards can give a slightly different result. Local sets never enter these totals.
+- **7 days**, **4 weeks** and **12 weeks** include today. **All loaded** includes every loaded workout through now. The activity chart switches between workouts, sets and volume. The dashboard compares periods only when all pages have loaded successfully.
+- The dashboard requests up to five pages of ten workouts at a time. **Load older** reads the next batch. **Stop** cancels the batch. **Refresh** starts again from the newest page. Partial totals are labeled. Overlapping pages count each workout once.
+- Search workout and exercise names. Open a workout to inspect sets, RPE, duration and distance. Top exercises are ranked by distinct workouts, using exercise template IDs when available. Select an exercise to see its training dates.
+- Use **Gym for this visit** in a workout to choose or type a gym. Select **Apply** and filter by that gym above the chart. Clear the label and apply again to remove it. Gym labels stay in memory. The app never guesses which station or side you trained. Machine-specific records, targets and setup notes use the separate local log.
+
 ## Optional Hevy integration
 
 The authorizing account grants only [read-workout](https://developers.hevy.com/authentication). A running local instance needs OAuth credentials from its operator. Reviewers can use the sample workspace immediately. To test a separate local integration, use your own developer registration.
 
 - In [Hevy OAuth apps](https://developers.hevy.com/apps), register the callback `http://localhost:3977/oauth/callback` exactly. Choose only **read-workout** and review the [developer terms](https://developers.hevy.com/terms).
-- Click **Connect Hevy** on your local instance. Enter the client ID and secret locally or supply HEVY_CLIENT_ID and HEVY_CLIENT_SECRET as environment variables to the server. Keep credentials out of source code, screenshots and issue reports.
-- Authorize through Hevy. Browse ten workouts per page. Search the current page by exercise or workout name. **Older** and **Newer** retain the search. **Refresh workouts** reloads the current page. **Clear search** restores results after an empty search. Set previews include duration and distance when supplied by Hevy.
+- Click **Connect Hevy** on your local instance. Enter the client ID and secret locally or supply HEVY_CLIENT_ID and HEVY_CLIENT_SECRET as environment variables to the server. Keep credentials out of source code, screenshots and issue reports. If sign-in fails, the connection dialog gives a recovery step. The app does not show the raw token response.
+- Authorize through Hevy. Select **Hevy connected** to browse ten workouts per page or disconnect. Search the current page by exercise or workout name. **Older** and **Newer** retain the search. **Refresh workouts** reloads the current page. **Clear search** restores results after an empty search. Set previews include duration and distance when supplied by Hevy.
 - With a machine selected, choose **Compare with Hevy history** and select an exercise. You can also choose **Link Hevy exercise** from a saved local session. Comparisons and links last only for the current visit. Machine selection is manual. The app cannot determine a machine or a left/right assignment from set order.
 - Use **Disconnect** to end the local server session. You can also revoke the grant in Hevy under Apps and AI plugins.
 
@@ -90,6 +100,7 @@ The browser gets workout details through a local Node server. OAuth credentials 
 - `targets.mjs` calculates matching history, next targets and results. `target-view.mjs` displays them and manages goal settings.
 - `core.mjs` contains validation, sample workouts, equipment choices, draft handling, personal records, milestones, set comparisons and search logic.
 - `dashboard.mjs` calculates usage, records and trends. `dashboard-view.mjs` and `dashboard.css` display the gym dashboard.
-- `tests.mjs` and `dashboard.test.mjs` use Node’s test runner with sample sessions and simulated API responses. They need no account or network access.
+- `hevy-history.mjs` aggregates read-only workout pages. `hevy-view.mjs` displays temporary history and gym filters.
+- `tests.mjs`, `dashboard.test.mjs` and `hevy-history.test.mjs` use Node’s test runner with sample sessions and simulated API responses. They need no account or network access.
 
 Please use synthetic examples when reporting issues. Never include workout history, account identifiers, client secrets or tokens.

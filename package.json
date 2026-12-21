@@ -8,6 +8,6 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests.mjs dashboard.test.mjs"
+    "test": "node --test tests.mjs dashboard.test.mjs hevy-history.test.mjs"
   }
 }
