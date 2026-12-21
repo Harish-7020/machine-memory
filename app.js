@@ -1,3 +1,4 @@
+import {showDashboard,clearDashboard} from './dashboard-view.mjs';
 import {matchingSession,nextTarget} from './targets.mjs';
 import {resultText,showTarget} from './target-view.mjs';
 import {copyAcross,pinnedFirst,prepareMachine,switchMode,activateMachine,makeSession,matchedReps,profiles,brands,plates,hasPlates,emptyRows,validate,machineRecords,improvement,samples,repeatRows,chartValues,findMachines,filterWorkouts,describeSet} from './core.mjs';
@@ -11,6 +12,8 @@ const key='machine-memory-v1';
 const blank=()=>({list:[],active:null,scale:'rpe'});
 let local=JSON.parse(localStorage.getItem(key)||'null')||blank();
 let demo={list:samples(),active:'example0',scale:'rpe'}, db=local, timer, editId;
+let dashboardOpen=false;
+const dashboardView={days:28,idle:14,metric:'load'};
 const sample=()=>db===demo;
 const current=()=>db.list.find(m=>m.id===db.active);
 const linkMap=new Map(),previews=new Map();
@@ -95,11 +98,16 @@ $('find').onclick=()=>{$('machineQuery').value='';find();$('finder').showModal()
 $('machineQuery').oninput=find;
 $('machineQuery').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&$('matches').querySelectorAll('.full').length===1){e.preventDefault();$('matches').firstElementChild.click()}};
 
-function render(historyPlate){
+function render(historyPlate,overview=false){
   const m=current(),gyms=[...new Set(db.list.map(x=>x.gym))];
   $('sidebar').hidden=!m;
   document.querySelector('main').classList.toggle('empty',!m);
-  $('welcome').hidden=!!m;$('live').hidden=!m;$('demo').hidden=!sample();
+  if(dashboardOpen)clearDashboard();
+  dashboardOpen=!!m&&overview;
+  $('welcome').hidden=!!m;$('live').hidden=!m||dashboardOpen;$('demo').hidden=!sample();
+  $('dashboard').hidden=!dashboardOpen;
+  $('sidebar').classList.toggle('overview',dashboardOpen);
+  press('showGym',dashboardOpen);press('showLog',!dashboardOpen);
   $('gymFilter').innerHTML=options(gyms.length?gyms:['No gyms yet']);
   $('gymFilter').disabled=!gyms.length;
   $('examples').hidden=sample()||!m;
@@ -110,11 +118,23 @@ function render(historyPlate){
   $('gymFilter').value=m.gym;
   pinnedFirst(db.list).filter(x=>x.gym===m.gym).forEach(x=>{
     const button=document.createElement('button');
-    button.setAttribute('aria-pressed',String(m===x));
+    button.setAttribute('aria-pressed',String(!dashboardOpen&&m===x));
     button.innerHTML=`<span class="badge" aria-hidden="true">${esc(x.name.slice(0,2).toUpperCase())}</span><b>${x.pinned?'<span class="star" aria-label="Pinned">★</span> ':''}${esc(x.name)}<small>${esc([x.brand,x.station].filter(Boolean).join(' · '))}</small></b>`;
     button.onclick=()=>select(x.id);$('machines').append(button);
     if(x===m&&window.innerWidth<831)$('machines').scrollLeft=button.offsetLeft-$('machines').offsetLeft;
   });
+  if(dashboardOpen){
+    showDashboard({list:db.list,gym:m.gym,view:dashboardView,open:(machine,session)=>{
+      select(machine.id);
+      if(session)openRecord(machine.sessions.indexOf(session));
+      else{
+        const heading=$('hero').querySelector('h1');
+        heading.tabIndex=-1;heading.focus({preventScroll:true});
+        $('hero').scrollIntoView({block:'nearest'});
+      }
+    }});
+    return;
+  }
   $('hero').innerHTML=illustration(hasPlates(m.profile))+`
     <div class="line"><span class="eyebrow">${esc([m.gym,m.station].filter(Boolean).join(' / '))}</span><div class="tools"><button id="pin" aria-label="${m.pinned?'Unpin machine':'Pin machine'}" aria-pressed="${!!m.pinned}" title="${m.pinned?'Unpin':'Pin to top'}">${m.pinned?'★':'☆'}</button><button id="edit">Edit setup</button></div></div>
     <h1>${esc(m.name)}</h1><p>${esc([m.brand,m.profile,m.plate].filter(Boolean).join(' · '))}</p>
@@ -124,8 +144,10 @@ function render(historyPlate){
   $('edit').onclick=()=>editor(m);
   showRows();return historyView(historyPlate);
 }
-function select(id){db.active=id;activateMachine(current());persist();render()}
-$('gymFilter').onchange=e=>select(pinnedFirst(db.list).find(m=>m.gym===e.target.value).id);
+function select(id,overview=false){db.active=id;activateMachine(current());persist();render(undefined,overview)}
+$('showGym').onclick=()=>render(undefined,true);
+$('showLog').onclick=()=>render();
+$('gymFilter').onchange=e=>select(pinnedFirst(db.list).find(m=>m.gym===e.target.value).id,dashboardOpen);
 $('try').onclick=()=>{demo={list:samples(),active:'example'+example,scale:'rpe'};db=demo;render()};
 $('examples').onclick=()=>{if(!demo.list.length)return $('try').click();db=demo;render()};
 $('leave').onclick=()=>{db=local;render()};
@@ -473,7 +495,7 @@ $('clear').onclick=()=>{
   if(confirm('Permanently erase this browser’s local log, including all machines and drafts?')){
     try{localStorage.removeItem(key)}
     catch{alert('Could not clear this browser’s log. Check site storage access.');return}
-    local=blank();db=local;linkMap.clear();previews.clear();$('data').close();render();
+    local=blank();db=local;delete dashboardView.setup;linkMap.clear();previews.clear();$('data').close();render();
   }
 };
 async function api(path,data){
@@ -484,7 +506,7 @@ async function api(path,data){
 }
 function dropLinks(){
   linkMap.clear();previews.clear();showComparison();$('connect').textContent='Connect Hevy';$('connect').title='';
-  if(current())historyView($('historyPlate')?.value);
+  if(current()&&!dashboardOpen)historyView($('historyPlate')?.value);
 }
 const box=$('account');
 async function status(){
@@ -516,10 +538,10 @@ async function account(target,reconfigure=false){
       };
       return;
     }
-    const m=current(), session=m?.sessions.find(x=>x.id===target);
+    const m=dashboardOpen?null:current(), session=m?.sessions.find(x=>x.id===target);
     const forMachine=m && !session;
     box.innerHTML=`<div class="line"><b>${esc(s.name||'Hevy')} · Read only</b><button class="text" id="disconnect">Disconnect</button></div>
-    <p>${session?'Choose an exercise to link to '+esc(m.name)+' · '+esc(new Date(session.date).toLocaleString())+'.':forMachine?'Compare an exercise with '+esc(m.name)+' at '+esc(m.gym)+'.':'Choose a workout to inspect its sets. Add a machine to compare exercises.'} Hevy data stays here for this visit.</p>
+    <p>${session?'Choose an exercise to link to '+esc(m.name)+' · '+esc(new Date(session.date).toLocaleString())+'.':forMachine?'Compare an exercise with '+esc(m.name)+' at '+esc(m.gym)+'.':dashboardOpen?'Choose a workout to inspect its sets. Open a machine log to compare exercises.':'Choose a workout to inspect its sets. Add a machine to compare exercises.'} Hevy data stays here for this visit.</p>
     <label for="query">Search this page</label><input type="search" id="query" autocomplete="off" placeholder="Exercise or workout name">
     <div class="line results"><small role="status" id="total"></small><button class="text" id="reload">Refresh workouts</button></div>
     <div id="workouts"></div><div class="line" id="pages"></div>`;

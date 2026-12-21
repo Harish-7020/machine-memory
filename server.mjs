@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const files = new Map([['/', 'index.html'], ['/style.css','style.css'], ['/app.js','app.js'], ['/core.mjs','core.mjs'],
+  ['/dashboard.mjs','dashboard.mjs'],['/dashboard-view.mjs','dashboard-view.mjs'],['/dashboard.css','dashboard.css'],
   ['/targets.mjs','targets.mjs'],['/target-view.mjs','target-view.mjs'], ['/mark.svg','mark.svg'],['/manifest.webmanifest','manifest.webmanifest']]);
 const types = {html:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',svg:'image/svg+xml',webmanifest:'application/manifest+json'};
 const nonce = () => randomBytes(32).toString('hex');

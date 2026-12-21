@@ -22,6 +22,16 @@ Open [localhost:3977](http://localhost:3977) in your browser. On Windows, double
 5. Enter RPE 8.5, switch to RIR, then enter 0. Add a **Session note** and save. Expand the entry to check both ratings. The note appears the next time you log that machine in the same mode.
 6. Under **Machine history**, compare the latest session and open a chart date. **Edit session** lets you correct local values and notes. **Exit sample** returns to your own log.
 
+## Gym dashboard
+
+Choose **Try sample data** → **Gym dashboard**. The **Gym** menu switches between Riverside and Downtown. The dashboard uses saved sessions in the selected gym. Drafts and Hevy previews stay out of the totals.
+
+- Start with **4 weeks** or choose **7 days** or **12 weeks**. Each period includes today in your local time. The comparison uses the same number of days immediately before it. A day with two saved machine sessions counts as one training day and two machine logs.
+- **Most used** ranks machines by logs in the period. Select a machine to return to its logger.
+- **Recent records** groups improvements by session. For example, the Riverside sample has 13 records in 8 sessions over four weeks. Each side can earn its own record. Older sessions still establish the personal best to beat. Select a row to see the original sets.
+- **Progress trends** needs at least two logs in the period for the same machine, mode, resistance profile and plate type. Choose peak weight, minimum assistance for assisted movements, or total reps. Left and right are tracked separately from their first to latest logged values. Select a chart date to open that session.
+- **Not used lately** includes machines last logged at least 14 days ago and machines never logged. Its 7, 14 and 30 day options work independently of the dashboard period.
+
 ## Personal records and milestones
 
 Open **Machine history** on the sample Hoist leg extension. Each side has its own record card. The heaviest load rose from 25 kg to 30 kg on both sides, a 20% increase. At 30 kg the left side went from 10 to 11 reps (+10%) and the right side from 11 to 12 (+9.1%). Select a card to open the session that set that best.
@@ -79,6 +89,7 @@ The browser gets workout details through a local Node server. OAuth credentials 
 - `app.js` handles the interface, local logging and temporary comparisons.
 - `targets.mjs` calculates matching history, next targets and results. `target-view.mjs` displays them and manages goal settings.
 - `core.mjs` contains validation, sample workouts, equipment choices, draft handling, personal records, milestones, set comparisons and search logic.
-- `tests.mjs` uses Node's test runner and simulated API responses. It needs no account or network access.
+- `dashboard.mjs` calculates usage, records and trends. `dashboard-view.mjs` and `dashboard.css` display the gym dashboard.
+- `tests.mjs` and `dashboard.test.mjs` use Node’s test runner with sample sessions and simulated API responses. They need no account or network access.
 
 Please use synthetic examples when reporting issues. Never include workout history, account identifiers, client secrets or tokens.

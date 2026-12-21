@@ -91,7 +91,13 @@ export function improvement(first,best,unit){
   if(!Number.isFinite(pct))return amount+' '+unit;
   return pct<0.1?'<0.1%':Number(pct.toFixed(1))+'%';
 }
-export function samples(){
+export function samples(now=new Date()){
+  const schedule=[[1,5,10,14,19],[3,10,15,24,31],[17,25,32,40,46],[2,7,13,21,27]];
+  const daysAgo=n=>{
+    const d=new Date(now);
+    d.setDate(d.getDate()-n);
+    return d.toISOString();
+  };
   return [
     ['Riverside','Leg extension','01','Hoist',0,30,true,'4','2','3'],
     ['Riverside','Chest press','02','Impulse',1,45,false,'3','1',''],
@@ -101,7 +107,7 @@ export function samples(){
     id:'example'+i,gym,name,station,brand,profile:profiles[p],plate:hasPlates(profiles[p])?plates[i-1]:'',seat,back,pad,note:'',uni,
     goals:i===0?{'Pin-loaded|single':{min:8,max:12,step:5}}:
       i===1?{'Plate-loaded|both':{min:8,max:10,step:2.5}}:{},
-    sessions:[1,5,10,14,19].map((d,j)=>({id:'example'+i+'-'+j,uni,date:new Date(Date.now()-d*86400000).toISOString(),plate:hasPlates(profiles[p])?plates[i-1]:'',
+    sessions:schedule[i].map((d,j)=>({id:'example'+i+'-'+j,uni,date:daysAgo(d),plate:hasPlates(profiles[p])?plates[i-1]:'',
       rows:[1,2].flatMap(n=>emptyRows(uni,n).map((r,k)=>({...r,kg:weight-[0,0,2.5,5,5][j],reps:12-n+k-(j%2),rpe:8+n/2,rir:null}))) }))
   }));
 }

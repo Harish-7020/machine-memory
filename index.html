@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#192421">
 <title>Machine Memory · Remember every gym</title>
 <link rel="icon" href="/mark.svg"><link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/dashboard.css"><script type="module" src="/app.js"></script>
 </head>
 <body>
 <header><div class="bar"><img src="/mark.svg" width="36" height="36" alt=""><strong>Machine Memory</strong>
@@ -15,6 +15,10 @@
 <aside id="sidebar" hidden>
 <div class="line"><h2>My equipment</h2><button id="find" class="icon" aria-label="Find machine" title="Find machine across gyms"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button><button class="icon" id="add" aria-label="Add machine" title="Add machine">＋</button></div>
 <label class="small" for="gymFilter">Gym</label><select id="gymFilter"></select>
+<div class="seg" id="viewSwitch" role="group" aria-label="Workspace">
+  <button id="showLog" aria-controls="live" aria-pressed="true">Machine log</button>
+  <button id="showGym" aria-controls="dashboard" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 14h12M3 10V7m5 3V2m5 8V5"/></svg>Gym dashboard</button>
+</div>
 <nav id="machines" aria-label="Machines"></nav>
 
 <button class="text full" id="examples">Explore sample machines</button>
@@ -35,6 +39,49 @@
 </div>
 <div id="previewData" aria-live="polite"></div>
 </div>
+</section>
+<section id="dashboard" aria-labelledby="gymName" hidden>
+  <div class="gymHero">
+    <div class="gymTop">
+      <div><div class="eyebrow">Gym dashboard</div><h1 id="gymName"></h1></div>
+      <div class="seg" role="group" aria-label="Dashboard period" id="gymRanges"></div>
+    </div>
+    <p id="gymPeriod"></p>
+    <div id="gymMetrics" aria-live="polite" aria-atomic="true"></div>
+  </div>
+  <div class="gymColumns">
+    <section class="panel">
+      <div class="line"><h2>Most used</h2><small id="gymUsage"></small></div>
+      <div id="usageList"></div>
+    </section>
+    <section class="panel">
+      <div class="line"><h2>Recent records</h2><span class="gymRecordTotals"><small id="gymRecordCount"></small><svg class="gymTrophy" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5m-5 2v5m-5 2h10M10 19h4"/></svg></span></div>
+      <div id="recordList"></div>
+    </section>
+  </div>
+  <section class="panel" id="gymProgress">
+    <h2>Progress trends</h2>
+    <p id="gymTrendEmpty" class="gymEmpty">Save two sessions in this period with the same machine, mode, resistance profile and plates to see a trend.</p>
+    <div id="gymTrendBody">
+      <div class="line gymSelectors">
+        <select id="gymTrendSetup" aria-label="Machine and setup"></select>
+        <div class="seg" role="group" aria-label="Trend metric">
+          <button id="gymLoad">Peak kg</button><button id="gymReps">Total reps</button>
+        </div>
+      </div>
+      <div id="gymChanges" aria-live="polite"></div>
+      <div id="gymTrendChart" role="group" aria-label="Saved sessions"></div>
+      <small id="gymTrendHint"></small>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="line gymIdle"><h2>Not used lately</h2>
+      <select id="idleDays" aria-label="Time since last use"><option value="7">7+ days</option><option value="14">14+ days</option><option value="30">30+ days</option></select>
+    </div>
+    <small>Based on the last local log, including machines never used.</small>
+    <div id="idleList"></div>
+  </section>
+  <p class="gymNote">One saved machine session counts as one log. Training days count unique local dates. Each new load or rep record counts separately for each side.</p>
 </section>
 <div id="live" hidden>
 

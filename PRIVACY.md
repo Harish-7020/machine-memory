@@ -6,6 +6,8 @@ This version runs on the operator’s computer at localhost. Use a private brows
 
 Machine names, gyms, pins, setup notes, session reminders, rep goals, weight increments, saved set targets, equipment, set values, effort ratings and drafts for each mode are saved in this browser’s local storage. Anyone with access to this profile can view them. Targets, results, personal records and milestones are calculated in this browser from the local log. Records and milestones are recalculated from saved sets each time the history is shown. Your export includes local goals and the targets saved with each session. The practice log is synthetic and stays in memory. Exit sample mode to access your own log. **Data & privacy** offers JSON export and deletion of your manually entered local log. Delete downloaded copies separately.
 
+The gym dashboard calculates usage, records and progress from the selected gym’s saved sessions in your browser. It makes no requests to Hevy and stores no separate history. Its filters reset on page reload.
+
 ## Optional Hevy connection
 
 Hevy’s sign-in supplies an account identifier, username, profile thumbnail information and tokens. Machine Memory uses the username to display connection status and the tokens to request your workouts. It does not display the thumbnail. Only the read-workout permission is requested. Requested pages provide exercise and workout names, dates, weights, reps, duration, distance, set types and RPE for comparison. The app does not send local machine profiles or set entries to Hevy.
